@@ -57,7 +57,13 @@ jobs:
           else cat /tmp/out; exit 1; fi
       - name: Allow the Supabase organisation members' emails
         run: |
-          api() { curl -sS --fail-with-body -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' "$@"; }
+          set -o pipefail
+          # Prints only the API's error message on failure, never a response body with emails
+          api() {
+            code=$(curl -sS -o /tmp/res -w '%{http_code}' -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' "$@")
+            if [ "$code" -ge 300 ]; then echo "::error::$code from $1: $(jq -r '.message // empty' /tmp/res)" >&2; return 1; fi
+            cat /tmp/res
+          }
           org=$(api "https://api.supabase.com/v1/projects/$REF" | jq -r .organization_id)
           emails=$(api "https://api.supabase.com/v1/organizations/$org/members" | jq -r '.[].email | select(. != null)')
           for e in $emails; do echo "::add-mask::$e"; done
@@ -65,5 +71,5 @@ jobs:
           sql=$(printf '%s\n' $emails | jq -Rrs 'split("\n") | map(select(length > 0) | gsub("'"'"'"; "")) |
             "insert into public.allowed_emails (email, source) select unnest(array[" +
             (map("'"'"'" + . + "'"'"'") | join(",")) + "]), '"'"'admin'"'"' on conflict do nothing"')
-          api -o /dev/null -X POST "https://api.supabase.com/v1/projects/$REF/database/query" -d "$(jq -n --arg q "$sql" '{query: $q}')"
+          api "https://api.supabase.com/v1/projects/$REF/database/query" -X POST -d "$(jq -n --arg q "$sql" '{query: $q}')" > /dev/null
           echo "Allowlisted $(printf '%s\n' $emails | grep -c @) email(s)"
