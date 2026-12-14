@@ -46,10 +46,9 @@ Allow yourself locally with `insert into public.allowed_emails (email) values ('
    - `SUPABASE_ACCESS_TOKEN`: a personal token from supabase.com/dashboard/account/tokens
    Then Actions > **Apply database migrations** > Run workflow.
 4. **First allowed email.** Supabase SQL editor: `insert into public.allowed_emails (email) values ('you@example.com');` (never in the repo).
-5. **Email code.** Authentication > Emails > Templates: in **Magic Link** (and **Confirm signup**) replace the link with `{{ .Token }}`, e.g. `<p>Your Pockéd code: <b>{{ .Token }}</b></p>`. Authentication > Providers > Email: OTP length **6**. The built-in mailer is limited to a few emails an hour; add custom SMTP (Authentication > Emails > SMTP) if that gets in the way.
-6. **URLs.** Authentication > URL Configuration: Site URL `https://alfandysurya.github.io/pocked/`; Redirect URLs `https://alfandysurya.github.io/pocked/**` and `http://localhost:5173/**`.
-7. **Google (optional, can come later).** Google Cloud Console > APIs & Services > Credentials > Create OAuth client (Web). Authorized redirect URI: `https://<ref>.supabase.co/auth/v1/callback`. Paste the client id and secret in Supabase Authentication > Providers > Google.
-8. **Repository variables.** Settings > Secrets and variables > Actions > Variables:
+5. **Auth settings.** The migrations workflow also sets the Site URL, Redirect URLs and 6-digit code length through the Management API (the token needs auth config and project admin permissions). On the free tier with Supabase's built-in mailer the email template can't be changed, so the email carries a sign-in link, which the app accepts; once custom SMTP is set up (Authentication > Emails > SMTP), the same workflow switches the email to the code. The built-in mailer only sends to members of your Supabase organisation, so invited household members need custom SMTP.
+6. **Google (optional, can come later).** Google Cloud Console > APIs & Services > Credentials > Create OAuth client (Web). Authorized redirect URI: `https://<ref>.supabase.co/auth/v1/callback`. Paste the client id and secret in Supabase Authentication > Providers > Google.
+7. **Repository variables.** Settings > Secrets and variables > Actions > Variables:
    - `VITE_SUPABASE_URL` = `https://<ref>.supabase.co`
    - `VITE_SUPABASE_ANON_KEY` = the anon (publishable) key from Project Settings > API. Public by design: RLS and the allowlist protect the data.
    - `VITE_GOOGLE_AUTH` = `true` once step 7 is done (hides the Google button until then)
