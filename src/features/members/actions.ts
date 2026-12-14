@@ -13,3 +13,10 @@ export const setMemberPermissions = (budgetId: string, userId: string, permissio
 /** The owner removes a member, or a member leaves. Their records stay. */
 export const removeMember = (budgetId: string, userId: string) =>
   callRpc('remove_member', { budget_id: budgetId, user_id: userId })
+
+/** Joins every pending invite for the signed-in email (the server checks the email and the cap). */
+export const acceptInvites = () => callRpc<string[]>('accept_invites', {})
+
+/** Agreed amount per period for the plan view (FR-2.10): the owner for anyone, a member for themselves. */
+export const setContribution = (budgetId: string, userId: string, amount: number) =>
+  callRpc('set_contribution', { budget_id: budgetId, user_id: userId, amount })

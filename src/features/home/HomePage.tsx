@@ -13,6 +13,8 @@ import type { Notice } from '../../data/types'
 import { BudgetCard, PeriodChip } from '../budgets/parts'
 import { ConflictBanner, usePendingCount } from '../sync/SyncParts'
 import { useOnline } from '../../ui/useOnline'
+import { InviteCards } from '../members/InviteCards'
+import { UnallocatedBanner } from '../plan/UnallocatedBanner'
 
 export default function HomePage() {
   const l = useLedger()
@@ -72,6 +74,8 @@ function Budgets({ l }: { l: Ledger }) {
     <>
       <ConflictBanner />
       <Notices l={l} />
+      <InviteCards l={l} />
+      <UnallocatedBanner l={l} />
       <Card>
         <div className="flex items-start justify-between gap-3">
           <p className="text-sm text-muted">Remaining this period</p>
@@ -85,6 +89,7 @@ function Budgets({ l }: { l: Ledger }) {
         <div className="mt-4 flex flex-wrap gap-2">
           <PillLink to="/tx/new?type=expense" variant="primary">Add expense</PillLink>
           <PillLink to="/tx/new?type=topup">Add top-up</PillLink>
+          {active.length > 1 ? <PillLink to="/tx/new?type=move">Move money</PillLink> : null}
         </div>
       </Card>
 

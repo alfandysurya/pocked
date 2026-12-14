@@ -3,7 +3,6 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthGate } from './features/auth/AuthGate'
 import { AppShell } from './features/shell/AppShell'
 import HomePage from './features/home/HomePage'
-import ComingSoon from './features/placeholder/ComingSoon'
 import TxFormPage from './features/tx/TxFormPage'
 import BudgetDetailPage from './features/budgets/BudgetDetailPage'
 import { Toaster } from './ui/Toast'
@@ -16,6 +15,7 @@ const MembersPage = lazy(() => import('./features/members/MembersPage'))
 const ArchiveBudgetPage = lazy(() => import('./features/budgets/ArchivePages').then((m) => ({ default: m.ArchiveBudgetPage })))
 const ConflictsPage = lazy(() => import('./features/sync/ConflictsPage'))
 const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'))
+const PlanPage = lazy(() => import('./features/plan/PlanPage'))
 const ArchivedBudgetsPage = lazy(() => import('./features/budgets/ArchivePages').then((m) => ({ default: m.ArchivedBudgetsPage })))
 
 export function App() {
@@ -35,7 +35,7 @@ export function App() {
               <Route path="/budgets/:id/edit" element={<BudgetFormPage />} />
               <Route path="/budgets/:id/members" element={<MembersPage />} />
               <Route path="/budgets/:id/archive" element={<ArchiveBudgetPage />} />
-              <Route path="/plan" element={<ComingSoon title="Plan" milestone="M3">Allocate every rupiah of your income across your budgets.</ComingSoon>} />
+              <Route path="/plan" element={<PlanPage />} />
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/conflicts" element={<ConflictsPage />} />

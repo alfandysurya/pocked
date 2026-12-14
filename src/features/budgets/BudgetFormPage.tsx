@@ -10,6 +10,8 @@ import { periodFor } from '../../domain/period'
 import { today } from '../../data/session'
 import { can, categoriesOf, isOwner, useLedger, type Ledger } from '../../data/hooks'
 import type { AmountScope, Budget, EndRule } from '../../data/types'
+import { BudgetIcon, COLORS, ColorPicker, IconPicker } from '../../ui/palette'
+import { categoryColor } from './parts'
 import { createBudget, currentRule, updateBudget, type BudgetDraft } from './actions'
 
 export default function BudgetFormPage() {
@@ -43,6 +45,9 @@ function BudgetForm({ l, b }: { l: Ledger; b?: Budget }) {
   const [toFriday, setToFriday] = useState(rule?.toFriday ?? true)
   const [endRule, setEndRule] = useState<EndRule>(b?.end_rule ?? 'carry')
   const [moveTo, setMoveTo] = useState<string | null>(b?.move_to_budget_id ?? null)
+  const [icon, setIcon] = useState<string | null>(b?.icon ?? null)
+  // New budgets take the next palette colour after the user's existing ones
+  const [color, setColor] = useState<string | null>(b?.color ?? COLORS[l.budgets.filter((x) => !x.archived_at).length % COLORS.length].key)
   const { busy, error, setError, run } = useAction()
 
   const parsed = parseIdr(amount)
@@ -56,7 +61,7 @@ function BudgetForm({ l, b }: { l: Ledger; b?: Budget }) {
     if (!categoryId) return setError('Pick a budget category.')
     if (parsed === null) return setError('Enter the amount for each period.')
     if (endRule === 'move' && !moveTo) return setError('Pick the budget that receives what is left.')
-    const d: BudgetDraft = { name, categoryId, amount: parsed, paydayDay, toFriday, endRule, moveTo }
+    const d: BudgetDraft = { name, categoryId, amount: parsed, paydayDay, toFriday, endRule, moveTo, icon, color }
     void run(async () => {
       if (b) { await updateBudget(l, b, d, scope); navigate(`/budgets/${b.id}`, { replace: true }) }
       else { const id = await createBudget(d); navigate(`/budgets/${id}`, { replace: true }) }
@@ -67,11 +72,24 @@ function BudgetForm({ l, b }: { l: Ledger; b?: Budget }) {
     <form onSubmit={submit} className="flex flex-col gap-4">
       <PageHeader title={b ? `Edit ${b.name}` : 'New budget'} />
       <Card className="flex flex-col gap-4">
-        <Field label="Name">{(id) => <TextInput id={id} required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder="Groceries" />}</Field>
+        <div className="flex items-end gap-3">
+          <BudgetIcon icon={icon} color={color} name={name || 'B'} size={48} />
+          <div className="min-w-0 flex-1">
+            <Field label="Name">{(id) => <TextInput id={id} required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder="Groceries" />}</Field>
+          </div>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <p className="text-sm font-medium">Icon</p>
+          <IconPicker label="Icon" value={icon} onChange={setIcon} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <p className="text-sm font-medium">Colour</p>
+          <ColorPicker label="Colour" value={color} onChange={setColor} />
+        </div>
         <div className="flex flex-col gap-1.5">
           <p className="text-sm font-medium">Budget category</p>
           {cats.length ? (
-            <ChipPicker label="Budget category" value={categoryId} onChange={setCategoryId} options={cats.map((c) => ({ value: c.id, label: c.name }))} />
+            <ChipPicker label="Budget category" value={categoryId} onChange={setCategoryId} options={cats.map((c) => ({ value: c.id, label: c.name, color: categoryColor(l, c) }))} />
           ) : <p className="text-sm text-muted">No budget categories yet.</p>}
           {isOwner(l, b?.id ?? '') || !b ? <Link to="/settings/categories/budget" className="text-xs font-medium underline">Edit budget categories</Link> : null}
         </div>

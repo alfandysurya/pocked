@@ -3,11 +3,12 @@ import { useParams } from 'react-router-dom'
 import { Card } from '../../ui/Card'
 import { PillLink } from '../../ui/forms'
 import { PageHeader } from '../../ui/forms'
-import { formatIdr } from '../../domain/money'
 import { summariseOffset } from '../../domain/summary'
 import { today } from '../../data/session'
 import { can, isOwner, useLedger } from '../../data/hooks'
-import { Breakdown, PeriodChip, SharedBadge, TxItem, formatDay } from './parts'
+import { Breakdown, PeriodChip, SharedBadge, TxItem } from './parts'
+import { PeriodEnds } from './PeriodEnds'
+import { BudgetIcon } from '../../ui/palette'
 
 export default function BudgetDetailPage() {
   const { id = '' } = useParams()
@@ -21,14 +22,11 @@ export default function BudgetDetailPage() {
   const txs = s ? l.transactions
     .filter((t) => t.budget_id === b.id && t.date >= s.period.start && t.date <= s.period.end)
     .sort((x, y) => y.date.localeCompare(x.date) || (y.created_at ?? '').localeCompare(x.created_at ?? '')) : []
-  const entries = (input?.carries ?? [])
-    .filter((c) => !c.deleted_at && c.budget_id === b.id)
-    .sort((x, y) => y.period_start.localeCompare(x.period_start)).slice(0, 6)
   const firstOffset = s && s.period.start <= b.first_period_start
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title={b.name} action={<SharedBadge l={l} budgetId={b.id} />} />
+      <PageHeader title={b.name} action={<span className="flex items-center gap-2"><BudgetIcon icon={b.icon} color={b.color} name={b.name} index={l.budgets.indexOf(b)} /><SharedBadge l={l} budgetId={b.id} /></span>} />
       {b.archived_at ? <p className="rounded-input bg-track p-3 text-sm">This budget is archived. Its records are read-only.</p> : null}
 
       {s ? (
@@ -46,6 +44,7 @@ export default function BudgetDetailPage() {
         <div className="flex flex-wrap gap-2">
           {can(l, b.id, 'add_expense') ? <PillLink to={`/tx/new?type=expense&budget=${b.id}`} variant="primary">Add expense</PillLink> : null}
           {can(l, b.id, 'add_topup') ? <PillLink to={`/tx/new?type=topup&budget=${b.id}`}>Add top-up</PillLink> : null}
+          {can(l, b.id, 'move_money') ? <PillLink to={`/tx/new?type=move&budget=${b.id}`}>Move money</PillLink> : null}
           {can(l, b.id, 'settings') ? <PillLink to={`/budgets/${b.id}/edit`}>Edit</PillLink> : null}
           <PillLink to={`/budgets/${b.id}/members`}>Members</PillLink>
         </div>
@@ -58,21 +57,7 @@ export default function BudgetDetailPage() {
         ) : <p className="mt-2 text-sm text-muted">Nothing logged in this period.</p>}
       </Card>
 
-      {entries.length ? (
-        <Card>
-          <h2 className="font-semibold">Period ends</h2>
-          <ul className="mt-2 flex flex-col gap-2 text-sm">
-            {entries.map((c) => (
-              <li key={c.period_start} className="flex justify-between gap-3">
-                <span className="text-muted">
-                  {formatDay(c.period_start)}: {c.kind === 'carry' ? 'carried over' : c.kind === 'move' ? `moved to ${l.byId.get(c.to_budget_id ?? '')?.name ?? 'another budget'}` : 'closed'}
-                </span>
-                <span className="amount font-medium">{formatIdr(c.amount)}</span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ) : null}
+      <PeriodEnds l={l} b={b} />
       {isOwner(l, b.id) && b.archived_at ? <PillLink to="/budgets/archived">Restore from archived budgets</PillLink> : null}
     </div>
   )
