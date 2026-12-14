@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { requireSupabase, supabase, supabaseConfigured } from './supabase'
 import { resetLocalData } from './db'
+import { syncNow } from './sync'
 
 /** Show Google only after the Google provider is set up in Supabase (repository variable VITE_GOOGLE_AUTH=true). */
 export const googleEnabled: boolean = import.meta.env.VITE_GOOGLE_AUTH === 'true'
@@ -43,7 +44,8 @@ let acceptedFor: string | null = null
 function afterSignIn(userId: string) {
   if (acceptedFor === userId || !supabase) return
   acceptedFor = userId
-  void supabase.rpc('accept_invites').then(({ error }) => { if (error) acceptedFor = null })
+  // New memberships show up with the next pull
+  void supabase.rpc('accept_invites').then(({ error }) => { if (error) acceptedFor = null; else void syncNow() })
 }
 
 /** Sign-in state for the gate. The session lives in localStorage, so this resolves offline too. */

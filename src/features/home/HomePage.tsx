@@ -1,41 +1,130 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card } from '../../ui/Card'
-import { ProgressBar } from '../../ui/ProgressBar'
+import { PillLink, useAction } from '../../ui/forms'
 import { formatIdr } from '../../domain/money'
-import { periodFor } from '../../domain/period'
-import { formatRange } from '../../domain/dates'
+import { summarise, type PeriodSummary } from '../../domain/summary'
+import { today } from '../../data/session'
+import { supabaseConfigured } from '../../data/supabase'
+import { useLedger, type Ledger } from '../../data/hooks'
+import { push, stamp, syncNow } from '../../data/sync'
+import { useSession } from '../../data/session'
+import type { Notice } from '../../data/types'
+import { BudgetCard, PeriodChip } from '../budgets/parts'
 
 export default function HomePage() {
-  // Placeholder period until budgets exist (M1): payday 25, moved to Friday
-  const [today] = useState(() => new Date().toLocaleDateString('en-CA'))
-  const period = periodFor(today, [{ effectiveFrom: '2000-01-01', paydayDay: 25, toFriday: true }])
+  const l = useLedger()
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex items-center justify-between">
+      <header className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Home</h1>
+        <SyncStatus />
       </header>
+      {!supabaseConfigured ? (
+        <Card>
+          <p className="font-medium">Not connected</p>
+          <p className="mt-1 text-sm text-muted">Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to sign in and keep budgets.</p>
+        </Card>
+      ) : !l ? <p className="text-muted">Loading…</p> : <Budgets l={l} />}
+    </div>
+  )
+}
 
+export function SyncStatus() {
+  const { syncing, syncError, lastSyncedAt } = useSession()
+  if (!supabaseConfigured) return null
+  if (syncError) {
+    return (
+      <button type="button" onClick={() => void syncNow()} className="rounded-full bg-danger/10 px-3 py-1 text-xs font-medium text-danger-strong" title={syncError}>
+        Not synced · Retry
+      </button>
+    )
+  }
+  return <span className="text-xs text-muted" aria-live="polite">{syncing ? 'Syncing…' : lastSyncedAt ? 'Up to date' : ''}</span>
+}
+
+function Budgets({ l }: { l: Ledger }) {
+  const [day] = useState(today)
+  const active = l.budgets.filter((b) => !b.archived_at)
+  const rows = active.map((b) => {
+    const input = l.inputs.get(b.id)
+    return { b, s: input ? summarise(input, day) : null }
+  })
+  const ready = rows.map((r) => r.s).filter((s): s is PeriodSummary => s !== null)
+  const total = ready.reduce((n, s) => n + s.remainder, 0)
+  const topups = ready.reduce((n, s) => n + s.topups, 0)
+  const spent = ready.reduce((n, s) => n + s.spent, 0)
+  const starts = new Set(ready.map((s) => s.period.start))
+  const ends = new Set(ready.map((s) => s.period.end))
+  const first = ready.map((s) => s.period.start).sort()[0]
+  const last = ready.map((s) => s.period.end).sort().at(-1)
+  const archivedCount = l.budgets.length - active.length
+
+  return (
+    <>
+      <Notices l={l} />
       <Card>
         <div className="flex items-start justify-between gap-3">
           <p className="text-sm text-muted">Remaining this period</p>
-          <span className="rounded-full border border-border px-3 py-1 text-xs font-medium">{formatRange(period.start, period.end)}</span>
+          {first && last ? <PeriodChip start={first} end={last} note={starts.size > 1 || ends.size > 1 ? 'budget periods differ' : undefined} /> : null}
         </div>
-        <p className="amount mt-2 text-4xl font-semibold">{formatIdr(0)}</p>
+        <p className={`amount mt-2 text-4xl font-semibold ${total < 0 ? 'text-danger-strong' : ''}`}>{formatIdr(total)}</p>
         <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-          <div><p className="text-muted">Top-ups</p><p className="amount font-medium text-lime-strong">{formatIdr(0)}</p></div>
-          <div><p className="text-muted">Spent</p><p className="amount font-medium">{formatIdr(0)}</p></div>
+          <div><p className="text-muted">Top-ups</p><p className="amount font-medium text-lime-strong">{formatIdr(topups)}</p></div>
+          <div><p className="text-muted">Spent</p><p className="amount font-medium">{formatIdr(spent)}</p></div>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <PillLink to="/tx/new?type=expense" variant="primary">Add expense</PillLink>
+          <PillLink to="/tx/new?type=topup">Add top-up</PillLink>
         </div>
       </Card>
 
-      <Card className="flex flex-col gap-3">
-        <h2 className="text-lg font-medium">No budgets yet</h2>
-        <p className="text-sm text-muted">
-          A budget is a pocket of money that refills every payday. Creating budgets arrives in the next update (M1).
-        </p>
-        <ProgressBar value={0} max={1} label="Example budget, nothing spent" />
-        <Link to="/settings" className="text-sm font-medium underline">Check your account</Link>
-      </Card>
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold">Budgets</h2>
+        <PillLink to="/budgets/new">New budget</PillLink>
+      </div>
+      {rows.length === 0 ? (
+        <Card className="flex flex-col gap-2">
+          <p className="font-medium">No budgets yet</p>
+          <p className="text-sm text-muted">A budget is a pocket of money that refills every payday. Create one for groceries, bills or savings, then log what you spend from it.</p>
+        </Card>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2">
+          {rows.map(({ b, s }) => <BudgetCard key={b.id} l={l} b={b} s={s} />)}
+        </div>
+      )}
+      {archivedCount > 0 ? <Link to="/budgets/archived" className="text-center text-sm font-medium underline">Archived budgets ({archivedCount})</Link> : null}
+    </>
+  )
+}
+
+function noticeText(n: Notice): string {
+  const p = n.payload ?? {}
+  switch (n.kind) {
+    case 'move_fallback': return `${p.archived_budget ?? 'A budget'} was archived, so ${p.budget ?? 'your budget'} now carries its remainder over.`
+    case 'removed': return `You were removed from ${p.budget ?? 'a shared budget'}. Your past records stay with it.`
+    case 'invite_at_cap': return `You were invited to ${p.budget ?? 'a budget'}, but you already have 10 active budgets. Archive one and sign in again to join.`
+  }
+}
+
+function Notices({ l }: { l: Ledger }) {
+  const { run, busy } = useAction()
+  const unread = l.notices.filter((n) => !n.read_at)
+  if (!unread.length) return null
+  return (
+    <div className="flex flex-col gap-2">
+      {unread.map((n) => (
+        <Card key={n.id} className="flex items-start justify-between gap-3 border-orange/60 bg-orange/10">
+          <div className="text-sm">
+            <p>{noticeText(n)}</p>
+            {n.kind === 'move_fallback' && n.budget_id ? <Link to={`/budgets/${n.budget_id}/edit`} className="font-medium underline">Change rule</Link> : null}
+          </div>
+          <button type="button" disabled={busy} className="shrink-0 text-sm font-medium underline"
+            onClick={() => void run(() => push([{ table: 'notices', row: { ...n, read_at: new Date().toISOString(), updated_at: stamp() } }]))}>
+            Dismiss
+          </button>
+        </Card>
+      ))}
     </div>
   )
 }
