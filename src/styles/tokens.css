@@ -1,0 +1,20 @@
+/* Design tokens from the PRD design system. Mapped to Tailwind in src/index.css. */
+:root {
+  --canvas: #F2F2EF;      /* app background behind cards */
+  --surface: #FFFFFF;     /* cards, sheets, inputs */
+  --border: #E7E7E2;      /* card and input borders, dividers */
+  --text: #161616;        /* primary text, balance figures, primary buttons */
+  --text-muted: #6F6F69;  /* labels, captions, dates (PRD #8B8B85 darkened to pass 4.5:1 on canvas) */
+  --lime: #A3D14A;        /* brand accent fill: spent bars, active nav, gauge */
+  --lime-strong: #4F7A19; /* lime text and icons on white */
+  --yellow: #F3E64F;
+  --orange: #F6A55B;
+  --danger: #E5484D;
+  --danger-strong: #C62F35;
+  --track: #EDEDE8;       /* empty part of progress bars */
+
+  --radius-card: 20px;
+  --radius-input: 12px;
+
+  --font-ui: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
