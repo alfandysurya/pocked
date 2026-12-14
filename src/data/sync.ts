@@ -1,10 +1,12 @@
-// M1 sync: writes go straight to Supabase through push_changes (online only); reads come from
-// Dexie, which pulls every table with pull_changes on start, focus, reconnect, every minute
-// and after each write. M2 puts an outbox in front of push without changing the screens.
-import { db } from './db'
+// Local-first sync (TSD "Sync and conflicts"): writes land in Dexie and the outbox (outbox.ts);
+// this loop pushes the outbox through push_changes, resolves rejections, then pulls every table
+// with pull_changes. Triggers: start, focus, reconnect, Realtime, local writes and a timer.
+import { db, type Conflict, type OutboxEntry, type Row } from './db'
 import { supabase } from './supabase'
 import { currentUserId, today, useSession } from './session'
 import { friendlyError } from './errors'
+import { entryBudgetId, keyOf, moveToConflicts, onLocalWrite, putPulled, requeue, writeMany } from './outbox'
+import { toast } from '../ui/Toast'
 import { periodFor, prevPeriod, type PaydayRule } from '../domain/period'
 import type { Budget, BudgetMember, BudgetPayday, Carry } from './types'
 
@@ -29,7 +31,8 @@ async function pullTable(t: SyncTable): Promise<number> {
     if (error) throw error
     const res = data as PullResult
     watermark ??= res.watermark
-    if (res.rows.length) await db.table(t).bulkPut(res.rows)
+    // A row with a newer local edit still waiting in the outbox keeps the local version
+    await putPulled(t, res.rows)
     n += res.rows.length
     if (res.rows.length < PAGE) break
     const last = res.rows[res.rows.length - 1]
@@ -46,8 +49,13 @@ async function activeBudgetIds(me: string): Promise<Set<string>> {
   return new Set(rows.filter((m) => !m.removed_at).map((m) => m.budget_id))
 }
 
-/** A removed member keeps no rows of that budget on the device (TSD: membership loss). */
+/** A removed member keeps no rows of that budget on the device (TSD: membership loss). Writes
+ *  still waiting for it move to conflicts, where the person can copy them elsewhere. */
 async function purgeBudget(budgetId: string, me: string) {
+  const name = ((await db.budgets.get(budgetId)) as unknown as Budget | undefined)?.name ?? null
+  const waiting = (await db.outbox.toArray()).filter((e) => entryBudgetId(e) === budgetId)
+  for (const e of waiting) await moveToConflicts(e, { reason: 'removed', budget_id: budgetId, budget_name: name })
+  if (name) toast(waiting.length ? `You were removed from ${name}. ${waiting.length} unsaved change${waiting.length === 1 ? '' : 's'} moved to Conflicts.` : `You were removed from ${name}.`)
   await db.transaction('rw', ['budgets', 'budget_members', ...BUDGET_TABLES], async () => {
     await db.budgets.delete(budgetId)
     for (const t of BUDGET_TABLES) await db.table(t).where('budget_id').equals(budgetId).delete()
@@ -80,9 +88,153 @@ async function closeEndedPeriods(me: string): Promise<boolean> {
   return closed
 }
 
+// ---------------------------------------------------------------------------------------------
+// Push: the outbox goes to push_changes in seq order; rejections are resolved per row
+// ---------------------------------------------------------------------------------------------
+
+const PUSH_BATCH = 200
+const BUDGET_CAP = 10
+
+type Rejection = { table: string; id: string | null; reason: string; server_row: Record<string, unknown> | null }
+export type PushResult = { applied: number; rejected: Rejection[] }
+type BudgetState = { state: 'archived' | 'removed' | 'gone' | 'active'; name: string | null }
+
+const payloadOf = (e: OutboxEntry) => (e.table === 'transfer_pair' ? { table: e.table, rows: e.rows } : { table: e.table, row: e.row })
+const rowTable = (t: string) => (t === 'transfer_pair' ? 'transactions' : t)
+const rowsOf = (e: { row?: Row; rows?: Row[] }) => e.rows ?? (e.row ? [e.row] : [])
+
+/** Pairs each rejection with the outbox entry it belongs to (a transfer half points at its pair). */
+function matchRejections(batch: OutboxEntry[], rejected: Rejection[]): Map<number, Rejection> {
+  const out = new Map<number, Rejection>()
+  for (const r of rejected) {
+    const free = batch.filter((e) => !out.has(e.seq as number))
+    const e = free.find((x) => x.table === r.table && (r.id === null || x.id === r.id))
+      ?? free.find((x) => x.table === 'transfer_pair' && rowsOf(x).some((row) => String(row.id) === r.id))
+    if (e) out.set(e.seq as number, r)
+  }
+  return out
+}
+
+/** Re-reads the budget and the user's own member row to tell "archived" from "removed". */
+async function budgetState(budgetId: string, me: string): Promise<BudgetState> {
+  const sb = supabase as NonNullable<typeof supabase>
+  const local = (await db.budgets.get(budgetId)) as unknown as Budget | undefined
+  const [b, m] = await Promise.all([
+    sb.from('budgets').select('id, name, archived_at').eq('id', budgetId).maybeSingle(),
+    sb.from('budget_members').select('removed_at').eq('budget_id', budgetId).eq('user_id', me).maybeSingle(),
+  ])
+  if (b.error) throw b.error
+  if (m.error) throw m.error
+  const name = (b.data?.name as string | undefined) ?? local?.name ?? null
+  if (m.data?.removed_at) return { state: 'removed', name }
+  if (b.data?.archived_at) return { state: 'archived', name }
+  if (!b.data) return { state: m.data ? 'removed' : 'gone', name }
+  return { state: 'active', name }
+}
+
+/** After a refused write, show the server's version of each row again (or drop a refused insert). */
+async function revertRows(e: OutboxEntry) {
+  const sb = supabase
+  if (!sb) return
+  const t = rowTable(e.table)
+  const k = t === 'profiles' ? 'user_id' : 'id'
+  for (const row of rowsOf(e)) {
+    const id = keyOf(t, row)
+    const { data, error } = await sb.from(t).select('*').eq(k, id).maybeSingle()
+    if (error) continue
+    await db.transaction('rw', db.table(t), db.outbox, async () => {
+      // A newer local edit of the row is already queued: leave it alone
+      const pending = (await db.outbox.toArray()).some((x) => rowTable(x.table) === t && rowsOf(x).some((r) => keyOf(t, r) === id))
+      if (pending) return
+      if (data) await db.table(t).put(data)
+      else await db.table(t).delete(id)
+    })
+  }
+}
+
+/** Deletes applied entries and resolves rejected ones (TSD "Conflict cases"). */
+export async function applyPushResult(batch: OutboxEntry[], res: PushResult, me: string): Promise<void> {
+  const rejected = matchRejections(batch, res.rejected ?? [])
+  await db.outbox.bulkDelete(batch.filter((e) => !rejected.has(e.seq as number)).map((e) => e.seq as number))
+  const held = new Set((await db.conflicts.toArray()).filter((c) => c.reason === 'budget_cap' && c.table === 'budgets').map((c) => String(c.row.id)))
+  const states = new Map<string, BudgetState>()
+  for (const e of batch) {
+    const r = rejected.get(e.seq as number)
+    if (!r) continue
+    const t = rowTable(r.table)
+    if (r.reason === 'stale') {
+      // Someone else's newer write wins: take it, unless the person has edited again since
+      await db.transaction('rw', db.outbox, db.table(t), async () => {
+        if (!(await db.outbox.get(e.seq as number))) return
+        await db.outbox.delete(e.seq as number)
+        if (r.server_row) await db.table(t).put(r.server_row)
+      })
+      continue
+    }
+    const budgetId = entryBudgetId(e)
+    const localName = budgetId ? ((await db.budgets.get(budgetId)) as unknown as Budget | undefined)?.name ?? null : null
+    if (/budget_cap/.test(r.reason) || (budgetId && held.has(budgetId))) {
+      // The budget stays on this device, marked "not saved: at limit", with every row that waits for it
+      if (e.table === 'budgets' && budgetId) held.add(budgetId)
+      await moveToConflicts(e, { reason: 'budget_cap', budget_id: budgetId, budget_name: localName, detail: r.reason })
+      continue
+    }
+    let reason: Conflict['reason'] = 'rejected'
+    let name = localName
+    let detail = friendlyError(r.reason)
+    if (budgetId) {
+      const s = states.get(budgetId) ?? await budgetState(budgetId, me)
+      states.set(budgetId, s)
+      name = s.name
+      if (s.state === 'archived' || s.state === 'removed') reason = s.state
+      if (s.state === 'gone') detail = 'This budget no longer exists.'
+    }
+    const moved = await moveToConflicts(e, { reason, budget_id: budgetId, budget_name: name, detail })
+    // A removed member's rows of that budget are wiped by the next pull anyway
+    if (moved && reason !== 'removed') await revertRows(e)
+  }
+}
+
+async function pushOutbox(me: string) {
+  const sb = supabase as NonNullable<typeof supabase>
+  for (let round = 0; round < 100; round++) {
+    const batch = await db.outbox.orderBy('seq').limit(PUSH_BATCH).toArray()
+    if (!batch.length) return
+    const { data, error } = await sb.rpc('push_changes', { rows: batch.map(payloadOf) })
+    if (error) throw error
+    await applyPushResult(batch, data as PushResult, me)
+    if (batch.length < PUSH_BATCH) return
+  }
+}
+
+let lastHeldTry = ''
+/** A budget refused at the cap saves on its own once the person is under the cap again. */
+async function retryHeldBudgets(me: string) {
+  const held = (await db.conflicts.toArray()).filter((c) => c.reason === 'budget_cap')
+  if (!held.length) return
+  const heldIds = new Set(held.filter((c) => c.table === 'budgets').map((c) => String(c.row.id)))
+  const budgets = (await db.budgets.toArray()) as unknown as Budget[]
+  const active = budgets.filter((b) => b.owner_id === me && !b.archived_at && !heldIds.has(b.id)).length
+  const room = BUDGET_CAP - active
+  const key = `${active}:${[...heldIds].sort().join(',')}`
+  if (room <= 0 || key === lastHeldTry) return
+  lastHeldTry = key
+  const ids = new Set([...heldIds].slice(0, room))
+  await requeue(held.filter((c) => ids.has(c.budget_id ?? '')))
+}
+
+/** Puts held conflicts back in the outbox now (the "Try again" button). */
+export async function retryConflicts(conflicts: Conflict[]): Promise<void> {
+  lastHeldTry = ''
+  await requeue(conflicts)
+}
+
 async function runSync() {
   const me = currentUserId()
   if (!supabase || !me) return
+  if (!navigator.onLine) throw new Error('offline: network unavailable')
+  await retryHeldBudgets(me)
+  await pushOutbox(me)
   const before = await activeBudgetIds(me)
   await pullTable('budget_members')
   const after = await activeBudgetIds(me)
@@ -95,8 +247,24 @@ async function runSync() {
   if (await closeEndedPeriods(me)) await pullTable('carries')
 }
 
+// ---------------------------------------------------------------------------------------------
+// Loop: one run at a time, debounced triggers, backoff on network errors
+// ---------------------------------------------------------------------------------------------
+
 let running: Promise<void> | null = null
 let again = false
+let failures = 0
+let retryTimer: ReturnType<typeof setTimeout> | undefined
+let debounceTimer: ReturnType<typeof setTimeout> | undefined
+
+/** 2 s, 4 s, 8 s … capped at 5 minutes. */
+export const backoffDelay = (failures: number) => Math.min(2000 * 2 ** failures, 300_000)
+
+export function isNetworkError(e: unknown): boolean {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return true
+  const msg = e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : String(e)
+  return /Failed to fetch|NetworkError|network|Load failed|fetch failed|ERR_INTERNET|offline/i.test(msg)
+}
 
 /** One run at a time; a call during a run schedules one more. */
 export function syncNow(): Promise<void> {
@@ -105,9 +273,16 @@ export function syncNow(): Promise<void> {
   running = (async () => {
     try {
       do { again = false; await runSync() } while (again)
+      failures = 0
+      clearTimeout(retryTimer)
       useSession.setState({ lastSyncedAt: Date.now(), syncError: null })
     } catch (e) {
       useSession.setState({ syncError: friendlyError(e) })
+      if (isNetworkError(e)) {
+        clearTimeout(retryTimer)
+        retryTimer = setTimeout(() => { void syncNow() }, backoffDelay(failures))
+        failures++
+      }
     } finally {
       useSession.setState({ syncing: false })
       running = null
@@ -116,47 +291,82 @@ export function syncNow(): Promise<void> {
   return running
 }
 
-/** Starts the pull loop for the signed-in user; returns a stop function. */
+/** Debounced trigger for local writes and Realtime messages. */
+export function requestSync(ms = 1000) {
+  clearTimeout(debounceTimer)
+  debounceTimer = setTimeout(() => { void syncNow() }, ms)
+}
+onLocalWrite(() => requestSync(1000))
+
+/** Tables whose changes reach other devices through Realtime. Messages only trigger a pull. */
+const REALTIME_TABLES = ['transactions', 'budgets', 'budget_members', 'budget_amounts', 'carries', 'categories'] as const
+
+/** Starts the sync loop for the signed-in user; returns a stop function (sign-out). */
 export function startSync(): () => void {
-  const kick = () => { void syncNow() }
+  const kick = () => { failures = 0; void syncNow() }
   const onVisible = () => { if (document.visibilityState === 'visible') kick() }
   kick()
   window.addEventListener('online', kick)
   window.addEventListener('focus', kick)
   document.addEventListener('visibilitychange', onVisible)
-  const timer = setInterval(kick, 60_000)
+  const timer = setInterval(() => { void syncNow() }, 60_000)
+  const channel = supabase ? supabase.channel(`pocked-sync-${currentUserId() ?? 'anon'}`) : null
+  if (channel && supabase) {
+    for (const table of REALTIME_TABLES) {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => requestSync(300))
+    }
+    channel.subscribe()
+  }
   return () => {
     window.removeEventListener('online', kick)
     window.removeEventListener('focus', kick)
     document.removeEventListener('visibilitychange', onVisible)
     clearInterval(timer)
+    clearTimeout(retryTimer)
+    clearTimeout(debounceTimer)
+    if (channel && supabase) void supabase.removeChannel(channel)
   }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Write API kept from M1: push() now writes locally through the outbox and resolves at once
+// ---------------------------------------------------------------------------------------------
+
 export type PushEntry = { table: SyncTable; row: Record<string, unknown> }
-type PushResult = { applied: number; rejected: { table: string; id: string | null; reason: string; server_row: Record<string, unknown> | null }[] }
+export { write, writeTransfer } from './outbox'
+
+/** Refuses what this device can already tell the server would refuse. */
+async function checkLocally(entries: PushEntry[]) {
+  const me = currentUserId()
+  for (const e of entries) {
+    if (e.table === 'budgets') {
+      const r = e.row as Partial<Budget>
+      if (r.owner_id !== me || r.archived_at || (await db.budgets.get(String(r.id)))) continue
+      const owned = ((await db.budgets.toArray()) as unknown as Budget[]).filter((b) => b.owner_id === me && !b.archived_at)
+      if (owned.length >= BUDGET_CAP) throw new Error(friendlyError('budget_cap'))
+      continue
+    }
+    const budgetId = typeof e.row.budget_id === 'string' ? e.row.budget_id : null
+    if (!budgetId) continue
+    const b = (await db.budgets.get(budgetId)) as unknown as Budget | undefined
+    if (b?.archived_at) throw new Error(friendlyError('archived'))
+  }
+}
+
+/** Saves rows on this device and queues them for the server (works offline). `localExtras` are
+ *  only mirrored locally, for rows the server creates by itself. */
+export async function push(entries: PushEntry[], localExtras: PushEntry[] = []): Promise<void> {
+  await checkLocally(entries)
+  await writeMany(entries, localExtras)
+}
 
 function requireOnline() {
   if (!supabase) throw new Error('Sync is not configured.')
-  if (!navigator.onLine) throw new Error('No connection. Pockéd needs the internet to save for now.')
+  if (!navigator.onLine) throw new Error('You are offline. This change needs a connection.')
   return supabase
 }
 
-/** Saves rows through push_changes, then mirrors them in Dexie. Throws a readable error on rejection. */
-export async function push(entries: PushEntry[], localExtras: PushEntry[] = []): Promise<void> {
-  const sb = requireOnline()
-  const { data, error } = await sb.rpc('push_changes', { rows: entries })
-  if (error) throw new Error(friendlyError(error))
-  const res = data as PushResult
-  const rejectedIds = new Set(res.rejected.map((r) => r.id))
-  const ok = [...entries, ...localExtras].filter((e) => !rejectedIds.has(String(e.row.id ?? '')))
-  for (const e of ok) await db.table(e.table).put(e.row)
-  for (const r of res.rejected) if (r.server_row) await db.table(r.table).put(r.server_row)
-  void syncNow()
-  if (res.rejected.length) throw new Error(friendlyError(res.rejected[0].reason))
-}
-
-/** Calls a server function (membership, invites, archive), then pulls. */
+/** Calls a server function (membership, invites, archive), then syncs. Online only. */
 export async function callRpc<T = unknown>(fn: string, args: Record<string, unknown>): Promise<T> {
   const sb = requireOnline()
   const { data, error } = await sb.rpc(fn, args)

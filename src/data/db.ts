@@ -5,7 +5,11 @@ import Dexie, { type EntityTable } from 'dexie'
 export type Row = Record<string, unknown> & { updated_at: number }
 export type OutboxEntry = { seq?: number; table: string; id: string; row?: Row; rows?: Row[]; attempts: number; lastError?: string }
 export type Meta = { key: string; value: unknown }
-export type Conflict = { id?: number; table: string; row: Row; reason: string }
+/** A rejected write waiting for the person. reason: 'archived' | 'removed' | 'budget_cap' | 'rejected'. */
+export type Conflict = {
+  id?: number; table: string; row: Row; reason: string
+  rows?: Row[]; budget_id?: string | null; budget_name?: string | null; detail?: string; at?: number
+}
 
 type Tables = {
   profiles: EntityTable<Row, 'user_id'>

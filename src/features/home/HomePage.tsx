@@ -11,6 +11,8 @@ import { push, stamp, syncNow } from '../../data/sync'
 import { useSession } from '../../data/session'
 import type { Notice } from '../../data/types'
 import { BudgetCard, PeriodChip } from '../budgets/parts'
+import { ConflictBanner, usePendingCount } from '../sync/SyncParts'
+import { useOnline } from '../../ui/useOnline'
 
 export default function HomePage() {
   const l = useLedger()
@@ -32,15 +34,21 @@ export default function HomePage() {
 
 export function SyncStatus() {
   const { syncing, syncError, lastSyncedAt } = useSession()
+  const pending = usePendingCount()
+  const online = useOnline()
   if (!supabaseConfigured) return null
+  const waiting = pending ? `${pending} change${pending === 1 ? '' : 's'} waiting to sync` : ''
+  if (!online) {
+    return <span className="rounded-full bg-track px-3 py-1 text-xs font-medium text-muted" aria-live="polite">Offline{waiting ? ` · ${waiting}` : ''}</span>
+  }
   if (syncError) {
     return (
       <button type="button" onClick={() => void syncNow()} className="rounded-full bg-danger/10 px-3 py-1 text-xs font-medium text-danger-strong" title={syncError}>
-        Not synced · Retry
+        {waiting || 'Not synced'} · Retry
       </button>
     )
   }
-  return <span className="text-xs text-muted" aria-live="polite">{syncing ? 'Syncing…' : lastSyncedAt ? 'Up to date' : ''}</span>
+  return <span className="text-xs text-muted" aria-live="polite">{waiting || (syncing ? 'Syncing…' : lastSyncedAt ? 'Up to date' : '')}</span>
 }
 
 function Budgets({ l }: { l: Ledger }) {
@@ -62,6 +70,7 @@ function Budgets({ l }: { l: Ledger }) {
 
   return (
     <>
+      <ConflictBanner />
       <Notices l={l} />
       <Card>
         <div className="flex items-start justify-between gap-3">

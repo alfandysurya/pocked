@@ -4,7 +4,8 @@ import { PillButton } from '../../ui/PillButton'
 import { Logo } from '../../ui/Logo'
 import { useSession } from '../../data/session'
 import { startSync } from '../../data/sync'
-import { resetLocalData } from '../../data/db'
+import { db, resetLocalData } from '../../data/db'
+import { requireSupabase } from '../../data/supabase'
 
 /** With Supabase configured nothing opens until you sign in. Without it (local dev) the shell is open. */
 export function AuthGate({ children }: { children: ReactNode }) {
@@ -14,34 +15,72 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
 function Gate({ children }: { children: ReactNode }) {
   const auth = useAuthState()
-  if (auth.status === 'signedIn') return <Synced userId={auth.userId} email={auth.email}>{children}</Synced>
+  if (auth.status === 'signedIn') return <Synced key={auth.userId} userId={auth.userId} email={auth.email}>{children}</Synced>
   if (auth.status === 'loading') return <div className="grid h-full place-items-center text-muted">Loading…</div>
   return <LoginScreen />
 }
 
 const LAST_USER = 'pocked:user'
+const LAST_EMAIL = 'pocked:userEmail'
 
-/** Publishes who is signed in and runs the pull loop. A different account on this device starts
- *  from an empty local store, so nobody sees the previous account's rows. */
+/** Publishes who is signed in and runs the sync loop. A different account on this device starts
+ *  from an empty local store, so nobody sees the previous account's rows; if that account still
+ *  has unsynced changes, the person is warned first (TSD "Session expiry offline"). */
 function Synced({ userId, email, children }: { userId: string; email: string | null; children: ReactNode }) {
   const [ready, setReady] = useState(false)
+  const [switching, setSwitching] = useState<{ count: number; email: string | null } | null>(null)
+  const [confirmed, setConfirmed] = useState(false)
   useEffect(() => {
     let stop: (() => void) | null = null
     let alive = true
     void (async () => {
-      if (localStorage.getItem(LAST_USER) !== userId) {
+      const last = localStorage.getItem(LAST_USER)
+      if (last !== userId) {
+        const count = last ? await db.outbox.count() : 0
+        if (count > 0 && !confirmed) {
+          if (alive) setSwitching({ count, email: localStorage.getItem(LAST_EMAIL) })
+          return
+        }
         await resetLocalData()
         localStorage.setItem(LAST_USER, userId)
       }
       if (!alive) return
+      localStorage.setItem(LAST_EMAIL, email ?? '')
+      setSwitching(null)
       useSession.setState({ userId, email })
       setReady(true)
       stop = startSync()
     })()
     return () => { alive = false; stop?.(); useSession.setState({ userId: null, email: null }) }
-  }, [userId, email])
+  }, [userId, email, confirmed])
+  if (switching) return <SwitchWarning count={switching.count} previous={switching.email} current={email} onContinue={() => setConfirmed(true)} />
   if (!ready) return <div className="grid h-full place-items-center text-muted">Loading…</div>
   return <>{children}</>
+}
+
+/** Another account signed in while the previous one still has changes waiting to sync. */
+function SwitchWarning({ count, previous, current, onContinue }: { count: number; previous: string | null; current: string | null; onContinue: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const changes = `${count} unsynced change${count === 1 ? '' : 's'}`
+  return (
+    <main className="mx-auto flex min-h-full max-w-sm flex-col justify-center gap-4 p-6">
+      <div className="flex flex-col gap-3 rounded-card border border-border bg-surface p-5">
+        <h1 className="text-xl font-semibold">Discard {changes}?</h1>
+        <p className="text-sm">
+          This device still has {changes} from {previous ? <b>{previous}</b> : 'the previous account'} that never reached the server.
+          Continuing as {current ? <b>{current}</b> : 'this account'} discards them.
+        </p>
+        <p className="text-sm text-muted">To keep them, sign out and sign in again as {previous ?? 'that account'} while online.</p>
+        <PillButton block className="bg-danger-strong hover:bg-danger" disabled={busy} onClick={() => { setBusy(true); onContinue() }}>
+          Discard and continue
+        </PillButton>
+        <PillButton block variant="secondary" disabled={busy}
+          onClick={() => { setBusy(true); void requireSupabase().auth.signOut({ scope: 'local' }).finally(() => setBusy(false)) }}>
+          Sign out instead
+        </PillButton>
+      </div>
+    </main>
+  )
 }
 
 const input = 'min-h-12 w-full rounded-input border border-border bg-surface px-4 text-base focus:border-text focus:outline-none'

@@ -6,6 +6,7 @@ import { ErrorText, Field, PageHeader, TextInput, Toggle, useAction } from '../.
 import { can, isOwner, membersOf, nameOf, useLedger, type Ledger } from '../../data/hooks'
 import { DEFAULT_PERMISSIONS, PRIVILEGES, type Budget, type BudgetMember, type Permissions, type PrivilegeKey } from '../../data/types'
 import { inviteMember, removeMember, revokeInvite, setMemberPermissions } from './actions'
+import { OFFLINE_REASON, useOnline } from '../../ui/useOnline'
 
 export default function MembersPage() {
   const { id = '' } = useParams()
@@ -48,6 +49,7 @@ function MemberRow({ l, b, m }: { l: Ledger; b: Budget; m: BudgetMember }) {
   const [open, setOpen] = useState(false)
   const [perms, setPerms] = useState<Permissions>(m.permissions)
   const { busy, error, run } = useAction()
+  const online = useOnline()
   const editable = isOwner(l, b.id) && m.role === 'member' && !b.archived_at
   return (
     <li className="py-3">
@@ -63,11 +65,11 @@ function MemberRow({ l, b, m }: { l: Ledger; b: Budget; m: BudgetMember }) {
           <PermissionEditor value={perms} onChange={setPerms} />
           <ErrorText>{error}</ErrorText>
           <div className="flex flex-wrap gap-2">
-            <PillButton disabled={busy} onClick={() => void run(async () => { await setMemberPermissions(b.id, m.user_id, perms); setOpen(false) })}>Save privileges</PillButton>
-            <PillButton variant="secondary" disabled={busy} className="text-danger-strong"
+            <PillButton disabled={busy || !online} onClick={() => void run(async () => { await setMemberPermissions(b.id, m.user_id, perms); setOpen(false) })}>Save privileges</PillButton>
+            <PillButton variant="secondary" disabled={busy || !online} className="text-danger-strong"
               onClick={() => void run(async () => { await removeMember(b.id, m.user_id) })}>Remove from budget</PillButton>
           </div>
-          <p className="text-xs text-muted">A removed member's past records stay in this budget.</p>
+          <p className="text-xs text-muted">{online ? 'A removed member\'s past records stay in this budget.' : OFFLINE_REASON}</p>
         </div>
       ) : null}
     </li>
@@ -97,6 +99,7 @@ function InviteForm({ l, b }: { l: Ledger; b: Budget }) {
   const [perms, setPerms] = useState<Permissions>({ ...DEFAULT_PERMISSIONS })
   const [sent, setSent] = useState<string | null>(null)
   const { busy, error, run } = useAction()
+  const online = useOnline()
   const owner = isOwner(l, b.id)
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -115,7 +118,8 @@ function InviteForm({ l, b }: { l: Ledger; b: Budget }) {
         <PermissionEditor value={perms} onChange={setPerms} allowed={owner ? undefined : (k) => can(l, b.id, k as PrivilegeKey)} />
         <ErrorText>{error}</ErrorText>
         {sent ? <p role="status" className="text-sm text-lime-strong">Invite saved. Tell {sent} to open Pockéd and sign in with that address.</p> : null}
-        <PillButton type="submit" disabled={busy || !email.includes('@')}>{busy ? 'Inviting…' : 'Invite'}</PillButton>
+        {!online ? <p className="text-sm text-muted">{OFFLINE_REASON}</p> : null}
+        <PillButton type="submit" disabled={busy || !online || !email.includes('@')}>{busy ? 'Inviting…' : 'Invite'}</PillButton>
       </form>
     </Card>
   )
@@ -123,10 +127,11 @@ function InviteForm({ l, b }: { l: Ledger; b: Budget }) {
 
 function PendingInvite({ id, email, canRevoke }: { id: string; email: string; canRevoke: boolean }) {
   const { busy, error, run } = useAction()
+  const online = useOnline()
   return (
     <li className="flex items-center justify-between gap-3 py-2">
       <span className="min-w-0 truncate text-sm">{email}</span>
-      {canRevoke ? <PillButton variant="ghost" className="min-h-10 px-3 text-sm" disabled={busy} onClick={() => void run(async () => { await revokeInvite(id) })}>Cancel invite</PillButton> : null}
+      {canRevoke ? <PillButton variant="ghost" className="min-h-10 px-3 text-sm" disabled={busy || !online} title={online ? undefined : OFFLINE_REASON} onClick={() => void run(async () => { await revokeInvite(id) })}>Cancel invite</PillButton> : null}
       <ErrorText>{error}</ErrorText>
     </li>
   )
@@ -136,10 +141,12 @@ function LeaveButton({ budgetId, me }: { budgetId: string; me: string }) {
   const navigate = useNavigate()
   const [confirm, setConfirm] = useState(false)
   const { busy, error, run } = useAction()
+  const online = useOnline()
   return (
     <div className="flex flex-col gap-2">
       <ErrorText>{error}</ErrorText>
-      <PillButton variant="secondary" className="text-danger-strong" disabled={busy}
+      {!online ? <p className="text-center text-xs text-muted">{OFFLINE_REASON}</p> : null}
+      <PillButton variant="secondary" className="text-danger-strong" disabled={busy || !online}
         onClick={() => confirm ? void run(async () => { await removeMember(budgetId, me); navigate('/', { replace: true }) }) : setConfirm(true)}>
         {confirm ? 'Tap again to leave this budget' : 'Leave budget'}
       </PillButton>

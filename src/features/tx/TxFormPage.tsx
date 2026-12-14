@@ -9,6 +9,7 @@ import { can, categoriesOf, nameOf, useLedger, type Ledger } from '../../data/ho
 import { db } from '../../data/db'
 import type { Transaction } from '../../data/types'
 import { addTransaction, setTransactionDeleted, updateTransaction, type TxDraft } from './actions'
+import { toast } from '../../ui/Toast'
 
 type Kind = 'expense' | 'topup'
 const perm = (k: Kind): 'add_expense' | 'add_topup' => (k === 'expense' ? 'add_expense' : 'add_topup')
@@ -111,7 +112,12 @@ function TxForm({ l, t }: { l: Ledger; t?: Transaction }) {
       {!readOnly ? <PillButton type="submit" block disabled={busy}>{busy ? 'Saving…' : t ? 'Save changes' : kind === 'expense' ? 'Add expense' : 'Add top-up'}</PillButton> : null}
       {t && !readOnly ? (
         <PillButton type="button" variant="secondary" className="text-danger-strong" disabled={busy}
-          onClick={() => void run(async () => { await setTransactionDeleted(t, true); navigate(-1) })}>Delete</PillButton>
+          onClick={() => void run(async () => {
+            await setTransactionDeleted(t, true)
+            navigate(-1)
+            // FR-4.5: a 5-second Undo brings the record back
+            toast(`${t.type === 'topup' ? 'Top-up' : 'Expense'} deleted`, { action: { label: 'Undo', run: () => setTransactionDeleted(t, false) } })
+          })}>Delete</PillButton>
       ) : null}
     </form>
   )
