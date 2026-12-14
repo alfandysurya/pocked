@@ -299,7 +299,8 @@ export function requestSync(ms = 1000) {
 onLocalWrite(() => requestSync(1000))
 
 /** Tables whose changes reach other devices through Realtime. Messages only trigger a pull. */
-const REALTIME_TABLES = ['transactions', 'budgets', 'budget_members', 'budget_amounts', 'carries', 'categories'] as const
+const REALTIME_TABLES = ['transactions', 'budgets', 'budget_members', 'budget_amounts', 'carries', 'categories',
+  'budget_paydays', 'budget_invites', 'incomes', 'notices', 'profiles'] as const
 
 /** Starts the sync loop for the signed-in user; returns a stop function (sign-out). */
 export function startSync(): () => void {

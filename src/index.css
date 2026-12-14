@@ -66,8 +66,8 @@ body {
 .pk-frost { background: rgb(237 237 232 / 0.75); backdrop-filter: blur(12px) saturate(1.4); -webkit-backdrop-filter: blur(12px) saturate(1.4); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.06); }
 
 /* Recharts bars: grow with the spring, glow with an SVG Gaussian blur (#pk-glow) */
-.pk-hbars .recharts-bar-rectangle path { transform-box: fill-box; transform-origin: left center; animation: pk-grow-x var(--spring-dur) var(--ease-spring) both; animation-delay: calc(var(--i, 0) * 55ms + 80ms); filter: url(#pk-glow); }
-.pk-vbars .recharts-bar-rectangle path { transform-box: fill-box; transform-origin: center bottom; animation: pk-grow-y var(--spring-dur) var(--ease-spring) both; animation-delay: calc(var(--i, 0) * 22ms + 80ms); filter: url(#pk-glow); }
+.pk-hbars .recharts-bar-rectangle path { transform-box: fill-box; transform-origin: left center; animation: pk-svg-grow-x var(--spring-dur) var(--ease-spring) both; animation-delay: calc(var(--i, 0) * 55ms + 80ms); filter: url(#pk-glow); }
+.pk-vbars .recharts-bar-rectangle path { transform-box: fill-box; transform-origin: center bottom; animation: pk-svg-grow-y var(--spring-dur) var(--ease-spring) both; animation-delay: calc(var(--i, 0) * 22ms + 80ms); filter: url(#pk-glow); }
 .pk-hbars .recharts-bar-rectangle:nth-child(1) path, .pk-vbars .recharts-bar-rectangle:nth-child(1) path { --i: 0; }
 .pk-hbars .recharts-bar-rectangle:nth-child(2) path, .pk-vbars .recharts-bar-rectangle:nth-child(2) path { --i: 1; }
 .pk-hbars .recharts-bar-rectangle:nth-child(3) path, .pk-vbars .recharts-bar-rectangle:nth-child(3) path { --i: 2; }
@@ -135,3 +135,6 @@ body {
 /* The glow keeps its own blur and offset while it grows */
 @keyframes pk-grow-glow { from { transform: translateY(3px) scaleX(0); opacity: 0; } to { transform: translateY(3px) scaleX(1); opacity: 0.55; } }
 .pk-bar-glow.pk-grow-x { animation-name: pk-grow-glow; }
+/* SVG bars grow without touching `filter`, so the #pk-glow Gaussian blur stays on */
+@keyframes pk-svg-grow-x { from { transform: scaleX(0); opacity: 0.4; } to { transform: scaleX(1); opacity: 1; } }
+@keyframes pk-svg-grow-y { from { transform: scaleY(0); opacity: 0.4; } to { transform: scaleY(1); opacity: 1; } }
