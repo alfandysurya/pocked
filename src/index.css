@@ -1,0 +1,41 @@
+@import 'tailwindcss';
+@import './styles/tokens.css';
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--text-muted);
+  --color-lime: var(--lime);
+  --color-lime-strong: var(--lime-strong);
+  --color-yellow: var(--yellow);
+  --color-orange: var(--orange);
+  --color-danger: var(--danger);
+  --color-danger-strong: var(--danger-strong);
+  --color-track: var(--track);
+  --radius-card: var(--radius-card);
+  --radius-input: var(--radius-input);
+  --font-ui: var(--font-ui);
+}
+
+html, body, #root { height: 100%; }
+html, body { overflow-x: clip; }
+body {
+  margin: 0;
+  font-family: var(--font-ui);
+  color: var(--text);
+  background: var(--canvas);
+  -webkit-tap-highlight-color: transparent;
+}
+/* Amounts line up in columns */
+.amount { font-variant-numeric: tabular-nums; }
+/* Spent part of a bar: lime with a faint diagonal hatch */
+.hatch {
+  background-color: var(--lime);
+  background-image: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.07) 0 2px, transparent 2px 7px);
+}
+:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
