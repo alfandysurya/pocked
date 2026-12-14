@@ -369,6 +369,8 @@ function requireOnline() {
 /** Calls a server function (membership, invites, archive), then syncs. Online only. */
 export async function callRpc<T = unknown>(fn: string, args: Record<string, unknown>): Promise<T> {
   const sb = requireOnline()
+  // Rows the call may depend on (a budget created a moment ago) reach the server first
+  if (await db.outbox.count()) await syncNow()
   const { data, error } = await sb.rpc(fn, args)
   if (error) throw new Error(friendlyError(error))
   await syncNow()

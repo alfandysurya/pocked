@@ -111,7 +111,7 @@ function ConflictCard({ l, c }: { l: Ledger; c: Conflict }) {
         {c.reason === 'rejected' ? (
           <PillButton variant="secondary" disabled={busy || !online} title={online ? undefined : OFFLINE_REASON} onClick={() => void run(() => retry([c]))}>Try again</PillButton>
         ) : null}
-        <PillButton variant="ghost" className="text-danger-strong" disabled={busy} onClick={() => void run(() => discardConflict(c))}>Discard</PillButton>
+        <PillButton variant="secondary" className="text-danger-strong" disabled={busy} onClick={() => void run(() => discardConflict(c))}>Discard</PillButton>
       </div>
     </Card>
   )
