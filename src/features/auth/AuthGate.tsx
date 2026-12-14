@@ -71,7 +71,7 @@ function SwitchWarning({ count, previous, current, onContinue }: { count: number
           Continuing as {current ? <b>{current}</b> : 'this account'} discards them.
         </p>
         <p className="text-sm text-muted">To keep them, sign out and sign in again as {previous ?? 'that account'} while online.</p>
-        <PillButton block className="bg-danger-strong hover:bg-danger" disabled={busy} onClick={() => { setBusy(true); onContinue() }}>
+        <PillButton block variant="danger" disabled={busy} onClick={() => { setBusy(true); onContinue() }}>
           Discard and continue
         </PillButton>
         <PillButton block variant="secondary" disabled={busy}

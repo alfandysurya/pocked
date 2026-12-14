@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { localPref } from '../../app/localPref'
 import { Logo } from '../../ui/Logo'
 
@@ -25,6 +25,7 @@ const vt = (name: string): CSSProperties => ({ viewTransitionName: `pk-${name}` 
 /** Bottom tab bar under 1024 px; above it a side menu or a top bar; floating add button. */
 export function AppShell() {
   const top = navModePref.use() === 'top'
+  const { pathname } = useLocation()
   const foldLabel = top ? 'Move the menu to the side' : 'Move the menu to the top'
 
   return (
@@ -52,7 +53,7 @@ export function AppShell() {
       </div>
 
       <main className="mx-auto w-full max-w-5xl px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-28 lg:px-8 lg:pt-8 lg:pb-10">
-        <Outlet />
+        <div key={pathname} className="pk-page"><Outlet /></div>
       </main>
 
       <Link to="/tx/new?type=expense" aria-label="Add expense"

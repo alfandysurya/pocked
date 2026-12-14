@@ -46,7 +46,7 @@ export function ArchiveBudgetPage() {
       </Card>
       <ErrorText>{error}</ErrorText>
       {!online ? <p className="text-center text-sm text-muted">{OFFLINE_REASON}</p> : null}
-      <PillButton block disabled={busy || !online} className="bg-danger-strong hover:bg-danger"
+      <PillButton block variant="danger" disabled={busy || !online}
         onClick={() => void run(async () => { await archiveBudget(b.id, to || null); navigate('/', { replace: true }) })}>
         {busy ? 'Archiving…' : 'Archive budget'}
       </PillButton>

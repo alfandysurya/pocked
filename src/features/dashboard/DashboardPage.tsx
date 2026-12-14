@@ -20,7 +20,7 @@ import { canExport, filterName, personName, reportSource } from './source'
 export default function DashboardPage() {
   const l = useLedger()
   return (
-    <div className="flex flex-col gap-4">
+    <div className="pk-stagger flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Dashboard</h1>
       {!l ? <p className="text-muted">Loading…</p> : <Dashboard l={l} />}
     </div>

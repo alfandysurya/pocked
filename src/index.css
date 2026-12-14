@@ -37,5 +37,101 @@ body {
 }
 :focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---- Motion: Apple-style spring, blur-in, glow (all off with prefers-reduced-motion) ---- */
+:root {
+  --ease-spring: cubic-bezier(0.22, 1.2, 0.36, 1);
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --spring-dur: 900ms;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root { --ease-spring: linear(0, 0.016, 0.059, 0.12, 0.194, 0.275, 0.359, 0.443, 0.524, 0.601, 0.672, 0.736, 0.793, 0.843, 0.886, 0.922, 0.952, 0.977, 0.996, 1.011, 1.022, 1.03, 1.035, 1.037, 1.038, 1.038, 1.036, 1.034, 1.031, 1.028, 1.025, 1.022, 1.019, 1.016, 1.013, 1.01, 1.008, 1.006, 1.005, 1.003, 1); }
+}
+@keyframes pk-grow-x { from { transform: scaleX(0); filter: blur(6px); } 60% { filter: blur(0); } to { transform: scaleX(1); filter: blur(0); } }
+@keyframes pk-grow-y { from { transform: scaleY(0); filter: blur(6px); } 60% { filter: blur(0); } to { transform: scaleY(1); filter: blur(0); } }
+@keyframes pk-rise { from { opacity: 0; transform: translateY(10px) scale(0.985); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes pk-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* A bar that grows from its start with a spring, staggered by --i */
+.pk-grow-x { transform-origin: left center; animation: pk-grow-x var(--spring-dur) var(--ease-spring) both; animation-delay: calc(var(--i, 0) * 55ms + 80ms); }
+.pk-grow-y { transform-origin: center bottom; animation: pk-grow-y var(--spring-dur) var(--ease-spring) both; animation-delay: calc(var(--i, 0) * 30ms + 80ms); }
+/* Width changes after the first paint also spring */
+.pk-spring-width { transition: width 700ms var(--ease-spring), background-color 300ms ease; }
+
+/* Gaussian glow under a bar: a blurred copy of the fill */
+.pk-bar-glow { position: absolute; inset: 0; filter: blur(7px); opacity: 0.55; transform: translateY(3px); pointer-events: none; }
+/* Frosted track */
+.pk-frost { background: rgb(237 237 232 / 0.75); backdrop-filter: blur(12px) saturate(1.4); -webkit-backdrop-filter: blur(12px) saturate(1.4); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.06); }
+
+/* Recharts bars: grow with the spring, glow with an SVG Gaussian blur (#pk-glow) */
+.pk-hbars .recharts-bar-rectangle path { transform-box: fill-box; transform-origin: left center; animation: pk-grow-x var(--spring-dur) var(--ease-spring) both; animation-delay: calc(var(--i, 0) * 55ms + 80ms); filter: url(#pk-glow); }
+.pk-vbars .recharts-bar-rectangle path { transform-box: fill-box; transform-origin: center bottom; animation: pk-grow-y var(--spring-dur) var(--ease-spring) both; animation-delay: calc(var(--i, 0) * 22ms + 80ms); filter: url(#pk-glow); }
+.pk-hbars .recharts-bar-rectangle:nth-child(1) path, .pk-vbars .recharts-bar-rectangle:nth-child(1) path { --i: 0; }
+.pk-hbars .recharts-bar-rectangle:nth-child(2) path, .pk-vbars .recharts-bar-rectangle:nth-child(2) path { --i: 1; }
+.pk-hbars .recharts-bar-rectangle:nth-child(3) path, .pk-vbars .recharts-bar-rectangle:nth-child(3) path { --i: 2; }
+.pk-hbars .recharts-bar-rectangle:nth-child(4) path, .pk-vbars .recharts-bar-rectangle:nth-child(4) path { --i: 3; }
+.pk-hbars .recharts-bar-rectangle:nth-child(5) path, .pk-vbars .recharts-bar-rectangle:nth-child(5) path { --i: 4; }
+.pk-hbars .recharts-bar-rectangle:nth-child(6) path, .pk-vbars .recharts-bar-rectangle:nth-child(6) path { --i: 5; }
+.pk-hbars .recharts-bar-rectangle:nth-child(7) path, .pk-vbars .recharts-bar-rectangle:nth-child(7) path { --i: 6; }
+.pk-hbars .recharts-bar-rectangle:nth-child(8) path, .pk-vbars .recharts-bar-rectangle:nth-child(8) path { --i: 7; }
+.pk-hbars .recharts-bar-rectangle:nth-child(9) path, .pk-vbars .recharts-bar-rectangle:nth-child(9) path { --i: 8; }
+.pk-hbars .recharts-bar-rectangle:nth-child(10) path, .pk-vbars .recharts-bar-rectangle:nth-child(10) path { --i: 9; }
+.pk-hbars .recharts-bar-rectangle:nth-child(11) path, .pk-vbars .recharts-bar-rectangle:nth-child(11) path { --i: 10; }
+.pk-hbars .recharts-bar-rectangle:nth-child(12) path, .pk-vbars .recharts-bar-rectangle:nth-child(12) path { --i: 11; }
+.pk-hbars .recharts-bar-rectangle:nth-child(13) path, .pk-vbars .recharts-bar-rectangle:nth-child(13) path { --i: 12; }
+.pk-hbars .recharts-bar-rectangle:nth-child(14) path, .pk-vbars .recharts-bar-rectangle:nth-child(14) path { --i: 13; }
+.pk-hbars .recharts-bar-rectangle:nth-child(15) path, .pk-vbars .recharts-bar-rectangle:nth-child(15) path { --i: 14; }
+.pk-hbars .recharts-bar-rectangle:nth-child(16) path, .pk-vbars .recharts-bar-rectangle:nth-child(16) path { --i: 15; }
+.pk-hbars .recharts-bar-rectangle:nth-child(17) path, .pk-vbars .recharts-bar-rectangle:nth-child(17) path { --i: 16; }
+.pk-hbars .recharts-bar-rectangle:nth-child(18) path, .pk-vbars .recharts-bar-rectangle:nth-child(18) path { --i: 17; }
+.pk-hbars .recharts-bar-rectangle:nth-child(19) path, .pk-vbars .recharts-bar-rectangle:nth-child(19) path { --i: 18; }
+.pk-hbars .recharts-bar-rectangle:nth-child(20) path, .pk-vbars .recharts-bar-rectangle:nth-child(20) path { --i: 19; }
+.pk-hbars .recharts-bar-rectangle:nth-child(21) path, .pk-vbars .recharts-bar-rectangle:nth-child(21) path { --i: 20; }
+.pk-hbars .recharts-bar-rectangle:nth-child(22) path, .pk-vbars .recharts-bar-rectangle:nth-child(22) path { --i: 21; }
+.pk-hbars .recharts-bar-rectangle:nth-child(23) path, .pk-vbars .recharts-bar-rectangle:nth-child(23) path { --i: 22; }
+.pk-hbars .recharts-bar-rectangle:nth-child(24) path, .pk-vbars .recharts-bar-rectangle:nth-child(24) path { --i: 23; }
+.pk-hbars .recharts-bar-rectangle:nth-child(25) path, .pk-vbars .recharts-bar-rectangle:nth-child(25) path { --i: 24; }
+.pk-hbars .recharts-bar-rectangle:nth-child(26) path, .pk-vbars .recharts-bar-rectangle:nth-child(26) path { --i: 25; }
+.pk-hbars .recharts-bar-rectangle:nth-child(27) path, .pk-vbars .recharts-bar-rectangle:nth-child(27) path { --i: 26; }
+.pk-hbars .recharts-bar-rectangle:nth-child(28) path, .pk-vbars .recharts-bar-rectangle:nth-child(28) path { --i: 27; }
+.pk-hbars .recharts-bar-rectangle:nth-child(29) path, .pk-vbars .recharts-bar-rectangle:nth-child(29) path { --i: 28; }
+.pk-hbars .recharts-bar-rectangle:nth-child(30) path, .pk-vbars .recharts-bar-rectangle:nth-child(30) path { --i: 29; }
+.pk-hbars .recharts-bar-rectangle:nth-child(31) path, .pk-vbars .recharts-bar-rectangle:nth-child(31) path { --i: 30; }
+.pk-hbars .recharts-bar-rectangle:nth-child(32) path, .pk-vbars .recharts-bar-rectangle:nth-child(32) path { --i: 31; }
+.pk-hbars .recharts-bar-rectangle:nth-child(33) path, .pk-vbars .recharts-bar-rectangle:nth-child(33) path { --i: 32; }
+.pk-hbars .recharts-bar-rectangle:nth-child(34) path, .pk-vbars .recharts-bar-rectangle:nth-child(34) path { --i: 33; }
+.pk-hbars .recharts-bar-rectangle:nth-child(35) path, .pk-vbars .recharts-bar-rectangle:nth-child(35) path { --i: 34; }
+.pk-hbars .recharts-bar-rectangle:nth-child(36) path, .pk-vbars .recharts-bar-rectangle:nth-child(36) path { --i: 35; }
+.pk-hbars .recharts-bar-rectangle:nth-child(37) path, .pk-vbars .recharts-bar-rectangle:nth-child(37) path { --i: 36; }
+.pk-hbars .recharts-bar-rectangle:nth-child(38) path, .pk-vbars .recharts-bar-rectangle:nth-child(38) path { --i: 37; }
+.pk-hbars .recharts-bar-rectangle:nth-child(39) path, .pk-vbars .recharts-bar-rectangle:nth-child(39) path { --i: 38; }
+.pk-hbars .recharts-bar-rectangle:nth-child(40) path, .pk-vbars .recharts-bar-rectangle:nth-child(40) path { --i: 39; }
+
+/* Screens and cards rise in, blurred to sharp */
+.pk-page { animation: pk-rise 420ms var(--ease-out-soft) both; }
+.pk-stagger > * { animation: pk-rise 520ms var(--ease-out-soft) both; }
+.pk-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.pk-stagger > *:nth-child(2) { animation-delay: 45ms; }
+.pk-stagger > *:nth-child(3) { animation-delay: 90ms; }
+.pk-stagger > *:nth-child(4) { animation-delay: 135ms; }
+.pk-stagger > *:nth-child(5) { animation-delay: 180ms; }
+.pk-stagger > *:nth-child(6) { animation-delay: 225ms; }
+.pk-stagger > *:nth-child(7) { animation-delay: 270ms; }
+.pk-stagger > *:nth-child(8) { animation-delay: 315ms; }
+.pk-stagger > *:nth-child(9) { animation-delay: 360ms; }
+.pk-stagger > *:nth-child(10) { animation-delay: 405ms; }
+.pk-stagger > *:nth-child(11) { animation-delay: 450ms; }
+.pk-stagger > *:nth-child(12) { animation-delay: 495ms; }
+.pk-stagger > *:nth-child(n+13) { animation-delay: 540ms; }
+
+/* Pressable things give a little */
+.pk-press { transition: transform 180ms var(--ease-out-soft), box-shadow 180ms ease; }
+.pk-press:active:not(:disabled) { transform: scale(0.97); }
+.pk-lift { transition: transform 260ms var(--ease-spring), box-shadow 260ms ease, border-color 200ms ease; }
+@media (hover: hover) { .pk-lift:hover { transform: translateY(-2px); box-shadow: 0 10px 30px -12px rgb(22 22 22 / 0.18); } }
+.pk-lift:active { transform: scale(0.985); }
+/* The glow keeps its own blur and offset while it grows */
+@keyframes pk-grow-glow { from { transform: translateY(3px) scaleX(0); opacity: 0; } to { transform: translateY(3px) scaleX(1); opacity: 0.55; } }
+.pk-bar-glow.pk-grow-x { animation-name: pk-grow-glow; }

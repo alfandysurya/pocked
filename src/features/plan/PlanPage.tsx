@@ -22,7 +22,7 @@ export default function PlanPage() {
   if (!l) return <p className="text-muted">Loading…</p>
   const plan = planFor(l, today(), offset)
   return (
-    <div className="flex flex-col gap-4">
+    <div className="pk-stagger flex flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Plan <span className="text-muted">· {formatRange(plan.period.start, plan.period.end)}</span></h1>
         <div className="flex items-center gap-1">

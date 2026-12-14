@@ -97,7 +97,7 @@ export function HBarChart({ data, color, label }: { data: { label: string; amoun
   if (!data.length) return <p className="text-sm text-muted">Nothing in this period.</p>
   const height = data.length * 36 + 8
   return (
-    <div role="img" aria-label={`${label}: ${data.map((d) => `${d.label} ${formatIdr(d.amount)}`).join(', ')}`}>
+    <div className="pk-hbars" role="img" aria-label={`${label}: ${data.map((d) => `${d.label} ${formatIdr(d.amount)}`).join(', ')}`}>
       <ResponsiveContainer width="100%" height={height}>
         <BarChart data={data} layout="vertical" margin={{ top: 4, right: 96, bottom: 4, left: 0 }} barCategoryGap={8}>
           <XAxis type="number" hide domain={[0, 'dataMax']} />
@@ -121,7 +121,7 @@ export function DailyChart({ data }: { data: { date: string; amount: number }[] 
   if (!total) return <p className="text-sm text-muted">Nothing spent in this period.</p>
   const dailyTicks = niceTicks(data[peak].amount)
   return (
-    <div role="img" aria-label={`Daily spending, highest ${formatIdr(data[peak].amount)} on ${shortDay(data[peak].date)}. Use Show as table for every day.`}>
+    <div className="pk-vbars" role="img" aria-label={`Daily spending, highest ${formatIdr(data[peak].amount)} on ${shortDay(data[peak].date)}. Use Show as table for every day.`}>
       <ResponsiveContainer width="100%" height={220}>
         <BarChart data={data} margin={{ top: 22, right: 8, bottom: 0, left: 0 }} barCategoryGap={2}>
           <CartesianGrid vertical={false} stroke={COLORS.grid} />
@@ -150,7 +150,7 @@ export function BudgetBars({ rows }: { rows: { key: string; label: string; sub?:
   const max = Math.max(1, ...rows.map((r) => Math.max(r.available, r.spent)))
   return (
     <ul className="flex flex-col gap-4">
-      {rows.map((r) => {
+      {rows.map((r, i) => {
         const avail = Math.max(0, r.available)
         const within = Math.min(r.spent, avail)
         const over = Math.max(0, r.spent - avail)
@@ -162,9 +162,19 @@ export function BudgetBars({ rows }: { rows: { key: string; label: string; sub?:
             </div>
             <div role="img" aria-label={`${r.label}: ${formatIdr(r.spent)} spent of ${formatIdr(r.available)} available, ${formatIdr(r.remainder)} remaining`}
               className="relative h-3 w-full">
-              {avail > 0 ? <div className="absolute inset-y-0 left-0 rounded-full bg-track" style={{ width: `${(avail / max) * 100}%` }} /> : null}
-              {within > 0 ? <div className="hatch absolute inset-y-0 left-0 rounded-full" style={{ width: `${(within / max) * 100}%` }} /> : null}
-              {over > 0 ? <div className="absolute inset-y-0 rounded-r-full bg-danger" style={{ left: `calc(${(avail / max) * 100}% + ${avail ? 2 : 0}px)`, width: `calc(${(over / max) * 100}% - ${avail ? 2 : 0}px)` }} /> : null}
+              {avail > 0 ? <div className="pk-frost pk-grow-x absolute inset-y-0 left-0 rounded-full" style={{ width: `${(avail / max) * 100}%`, ['--i' as string]: i }} /> : null}
+              {within > 0 ? (
+                <div className="absolute inset-y-0 left-0" style={{ width: `${(within / max) * 100}%` }}>
+                  <div aria-hidden className="pk-grow-x pk-bar-glow rounded-full bg-lime" style={{ ['--i' as string]: i + 1 }} />
+                  <div className="pk-grow-x hatch relative h-full rounded-full" style={{ ['--i' as string]: i + 1 }} />
+                </div>
+              ) : null}
+              {over > 0 ? (
+                <div className="absolute inset-y-0" style={{ left: `calc(${(avail / max) * 100}% + ${avail ? 2 : 0}px)`, width: `calc(${(over / max) * 100}% - ${avail ? 2 : 0}px)` }}>
+                  <div aria-hidden className="pk-grow-x pk-bar-glow rounded-r-full bg-danger" style={{ ['--i' as string]: i + 3 }} />
+                  <div className="pk-grow-x relative h-full rounded-r-full bg-danger" style={{ ['--i' as string]: i + 3 }} />
+                </div>
+              ) : null}
             </div>
             <p className={`amount text-xs ${r.remainder < 0 ? 'font-semibold text-danger-strong' : 'text-muted'}`}>
               {r.remainder < 0 ? `Overspent by ${formatIdr(-r.remainder)}` : `${formatIdr(r.remainder)} left`}
@@ -193,7 +203,7 @@ export function TrendChart({ data }: { data: TrendDatum[] }) {
   const rows = data.map((d) => ({ ...d, name: d.start ? shortDay(d.start) : '' }))
   const ticks = niceTicks(Math.max(...data.map((d) => Math.max(d.available, d.spent))))
   return (
-    <div role="img" aria-label={`Spent against available, last ${data.length} periods: ${data.map((d) => `${label(d)} ${formatIdr(d.spent)} of ${formatIdr(d.available)}`).join('; ')}`}>
+    <div className="pk-vbars" role="img" aria-label={`Spent against available, last ${data.length} periods: ${data.map((d) => `${label(d)} ${formatIdr(d.spent)} of ${formatIdr(d.available)}`).join('; ')}`}>
       <ResponsiveContainer width="100%" height={260}>
         <BarChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} barCategoryGap="30%">
           <CartesianGrid vertical={false} stroke={COLORS.grid} />

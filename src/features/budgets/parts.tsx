@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Card } from '../../ui/Card'
 import { ProgressBar } from '../../ui/ProgressBar'
+import { AnimatedAmount } from '../../ui/AnimatedAmount'
 import { formatIdr } from '../../domain/money'
 import { formatRange } from '../../domain/dates'
 import { achievedPct, type PeriodSummary } from '../../domain/summary'
@@ -51,14 +52,14 @@ export function SharedBadge({ l, budgetId }: { l: Ledger; budgetId: string }) {
 }
 
 /** Card: icon, name, sharing, "Rp 750.000 left of Rp 1.000.000", bar of what is spent. */
-export function BudgetCard({ l, b, s }: { l: Ledger; b: Budget; s: PeriodSummary | null }) {
+export function BudgetCard({ l, b, s, index = 0 }: { l: Ledger; b: Budget; s: PeriodSummary | null; index?: number }) {
   const category = l.categories.find((c) => c.id === b.category_id)?.name
   // "+% achieved" is for move targets that keep filling past their amount (FR-2.8)
   const isTarget = l.budgets.some((x) => x.move_to_budget_id === b.id && !x.archived_at)
   const pct = s && isTarget ? achievedPct(s.remainder, s.amount) : null
   return (
     <Link to={`/budgets/${b.id}`} className="block rounded-card focus-visible:outline-offset-4">
-      <Card className="flex flex-col gap-3 transition hover:border-text/30">
+      <Card className="pk-lift flex flex-col gap-3 hover:border-text/30">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <BudgetIcon icon={b.icon} color={b.color} name={b.name} index={l.budgets.indexOf(b)} />
@@ -72,10 +73,10 @@ export function BudgetCard({ l, b, s }: { l: Ledger; b: Budget; s: PeriodSummary
         {s ? (
           <>
             <p className="amount">
-              <span className={`text-xl font-semibold ${s.remainder < 0 ? 'text-danger-strong' : ''}`}>{formatIdr(s.remainder)}</span>
+              <AnimatedAmount value={s.remainder} className={`text-xl font-semibold ${s.remainder < 0 ? 'text-danger-strong' : ''}`} />
               <span className="text-sm text-muted"> left of {formatIdr(s.available)}</span>
             </p>
-            <ProgressBar value={s.spent + s.transfersOut} max={Math.max(s.available, 0)} label={`${b.name}: ${formatIdr(s.spent)} spent of ${formatIdr(s.available)}`} />
+            <ProgressBar value={s.spent + s.transfersOut} max={Math.max(s.available, 0)} index={index} label={`${b.name}: ${formatIdr(s.spent)} spent of ${formatIdr(s.available)}`} />
             <div className="flex justify-between text-xs text-muted">
               <span>{formatIdr(s.spent)} spent</span>
               {pct !== null ? <span className="font-semibold text-lime-strong">+{pct}% achieved</span> : <span>{formatRange(s.period.start, s.period.end)}</span>}

@@ -6,6 +6,7 @@ import HomePage from './features/home/HomePage'
 import TxFormPage from './features/tx/TxFormPage'
 import BudgetDetailPage from './features/budgets/BudgetDetailPage'
 import { Toaster } from './ui/Toast'
+import { GlowDefs } from './ui/GlowDefs'
 
 const SettingsPage = lazy(() => import('./features/settings/SettingsPage'))
 const CategoriesPage = lazy(() => import('./features/categories/CategoriesPage'))
@@ -46,6 +47,7 @@ export function App() {
         </Suspense>
       </BrowserRouter>
       <Toaster />
+      <GlowDefs />
     </AuthGate>
   )
 }
