@@ -1,7 +1,10 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { friendlyAuthError, googleEnabled, sendEmailCode, signInWithGoogle, supabaseConfigured, useAuthState, verifyEmailCode } from '../../data/auth'
 import { PillButton } from '../../ui/PillButton'
 import { Logo } from '../../ui/Logo'
+import { useSession } from '../../data/session'
+import { startSync } from '../../data/sync'
+import { resetLocalData } from '../../data/db'
 
 /** With Supabase configured nothing opens until you sign in. Without it (local dev) the shell is open. */
 export function AuthGate({ children }: { children: ReactNode }) {
@@ -11,9 +14,34 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
 function Gate({ children }: { children: ReactNode }) {
   const auth = useAuthState()
-  if (auth.status === 'signedIn') return <>{children}</>
+  if (auth.status === 'signedIn') return <Synced userId={auth.userId} email={auth.email}>{children}</Synced>
   if (auth.status === 'loading') return <div className="grid h-full place-items-center text-muted">Loading…</div>
   return <LoginScreen />
+}
+
+const LAST_USER = 'pocked:user'
+
+/** Publishes who is signed in and runs the pull loop. A different account on this device starts
+ *  from an empty local store, so nobody sees the previous account's rows. */
+function Synced({ userId, email, children }: { userId: string; email: string | null; children: ReactNode }) {
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    let stop: (() => void) | null = null
+    let alive = true
+    void (async () => {
+      if (localStorage.getItem(LAST_USER) !== userId) {
+        await resetLocalData()
+        localStorage.setItem(LAST_USER, userId)
+      }
+      if (!alive) return
+      useSession.setState({ userId, email })
+      setReady(true)
+      stop = startSync()
+    })()
+    return () => { alive = false; stop?.(); useSession.setState({ userId: null, email: null }) }
+  }, [userId, email])
+  if (!ready) return <div className="grid h-full place-items-center text-muted">Loading…</div>
+  return <>{children}</>
 }
 
 const input = 'min-h-12 w-full rounded-input border border-border bg-surface px-4 text-base focus:border-text focus:outline-none'

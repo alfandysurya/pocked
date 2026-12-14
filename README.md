@@ -3,7 +3,7 @@
 Payday budgets for you and your household: a private, installable web app (PWA) on GitHub Pages, backed by Supabase.
 
 - **Stack:** React 19, Vite, Tailwind 4, vite-plugin-pwa, Dexie, Supabase (Postgres, Auth, Realtime). Same setup as nihongo-dojo.
-- **Spec:** the PRD and the technical spec (Claude Docs) are the source of truth. This repo is at milestone **M0** (foundation).
+- **Spec:** the PRD and the technical spec (Claude Docs) are the source of truth. This repo is at milestone **M1** (first usable release, online only).
 
 ## What M0 contains
 
@@ -16,6 +16,23 @@ Payday budgets for you and your household: a private, installable web app (PWA) 
 | Schema, allowlist, invariants, RLS, period and carry functions, RPCs | `supabase/migrations/0001` to `0004` |
 | pgTAP tests: isolation, privileges, triggers, periods and carries, sync and invites | `supabase/tests` |
 | CI (lint, typecheck, unit tests, build, pgTAP), Pages deploy, manual migrations | `.github/workflows` |
+
+## What M1 adds
+
+| Area | Where |
+| --- | --- |
+| Budgets: create with payday, amount and end rule (carry over or move to another budget); edit with "this period only" or "this and following"; archive (move or close the remainder) and restore | `src/features/budgets` |
+| Members: invite by email with privileges, change privileges, remove, leave, cancel an invite | `src/features/members` |
+| Expenses and top-ups: add, edit, delete with restore; period list with budget, type and text filters | `src/features/tx` |
+| Category lists (budget, expense, top-up): add, rename, archive, restore; profile name and usual payday | `src/features/categories`, `src/features/settings` |
+| Home: remaining, top-ups and spent this period, budget cards, notices | `src/features/home` |
+| Remainder maths (amount, carries, provisional carry until a period closes) | `src/domain/summary.ts` |
+| Sync for M1: every table is pulled into Dexie (start, focus, reconnect, every minute, after a write); writes go straight to `push_changes`; ended periods are closed with `close_period` | `src/data/sync.ts`, `src/data/hooks.ts` |
+| `push_row` updates existing rows with UPDATE, so own-profile, notice and shared-budget edits pass RLS | `supabase/migrations/0005_push_row_update.sql`, `supabase/tests/06_push_updates.test.sql` |
+
+Writes need a connection in M1; M2 adds the outbox and offline writes without changing the screens.
+
+**Inviting household members needs custom SMTP.** An invite puts the email on the allowlist, and the person joins the next time they sign in with that address. Google sign-in works without email; the email-link sign-in only reaches members of your Supabase organisation until you set up SMTP (Supabase > Authentication > Emails > SMTP, with Resend or Brevo).
 
 ## Local development
 
