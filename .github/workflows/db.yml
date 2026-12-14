@@ -30,22 +30,31 @@ jobs:
       REF: ${{ secrets.SUPABASE_PROJECT_REF }}
       SITE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
     steps:
-      - name: Email code, URLs
+      - name: URLs and code length
         run: |
-          tpl='<h2>Your Pockéd sign-in code</h2><p style="font-size:28px;font-weight:600;letter-spacing:6px">{{ .Token }}</p><p>It expires in one hour. If you did not ask for it, ignore this email.</p>'
-          body=$(jq -n --arg site "$SITE" --arg tpl "$tpl" '{
+          body=$(jq -n --arg site "$SITE" '{
             site_url: $site,
             uri_allow_list: ($site + "**,http://localhost:5173/**"),
-            mailer_otp_length: 6,
-            mailer_subjects_magic_link: "Your Pockéd sign-in code",
-            mailer_templates_magic_link_content: $tpl,
-            mailer_subjects_confirmation: "Your Pockéd sign-in code",
-            mailer_templates_confirmation_content: $tpl
+            mailer_otp_length: 6
           }')
           curl -sS --fail-with-body -o /tmp/out -X PATCH "https://api.supabase.com/v1/projects/$REF/config/auth" \
             -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$body" \
             || { cat /tmp/out; exit 1; }
           echo "Auth settings applied"
+      # Free projects on Supabase's built-in mailer cannot change email templates, so the email
+      # carries a sign-in link (the app accepts it). Once custom SMTP is set up, this step
+      # switches the email to the 6-digit code. It skips itself until then.
+      - name: Email template with the 6-digit code
+        run: |
+          tpl='<h2>Your Pockéd sign-in code</h2><p style="font-size:28px;font-weight:600;letter-spacing:6px">{{ .Token }}</p><p>It expires in one hour. If you did not ask for it, ignore this email.</p>'
+          body=$(jq -n --arg tpl "$tpl" '{
+            mailer_subjects_magic_link: "Your Pockéd sign-in code", mailer_templates_magic_link_content: $tpl,
+            mailer_subjects_confirmation: "Your Pockéd sign-in code", mailer_templates_confirmation_content: $tpl }')
+          code=$(curl -sS -o /tmp/out -w '%{http_code}' -X PATCH "https://api.supabase.com/v1/projects/$REF/config/auth" \
+            -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$body")
+          if [ "$code" = 200 ]; then echo "Code template applied"
+          elif grep -q entitlement_required /tmp/out; then echo "::notice::Email templates need custom SMTP on the free tier; the email keeps its sign-in link"
+          else cat /tmp/out; exit 1; fi
       - name: Allow the Supabase organisation members' emails
         run: |
           api() { curl -sS --fail-with-body -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' "$@"; }
