@@ -15,6 +15,8 @@ export type BudgetDraft = {
   toFriday: boolean
   endRule: EndRule
   moveTo: string | null
+  icon?: string | null
+  color?: string | null
 }
 
 export async function createBudget(d: BudgetDraft): Promise<string> {
@@ -25,7 +27,7 @@ export async function createBudget(d: BudgetDraft): Promise<string> {
   const ts = stamp()
   const id = newId()
   const budget: Budget = {
-    id, owner_id: me, category_id: d.categoryId, name: d.name.trim(), icon: null, color: null,
+    id, owner_id: me, category_id: d.categoryId, name: d.name.trim(), icon: d.icon ?? null, color: d.color ?? null,
     first_period_start: first, end_rule: d.endRule, move_to_budget_id: d.endRule === 'move' ? d.moveTo : null,
     archived_at: null, updated_at: ts,
   }
@@ -55,8 +57,10 @@ export async function updateBudget(l: Ledger, b: Budget, d: BudgetDraft, scope: 
   const next: Budget = {
     ...b, name: d.name.trim(), category_id: d.categoryId, end_rule: d.endRule,
     move_to_budget_id: d.endRule === 'move' ? d.moveTo : null, updated_at: ts,
+    icon: d.icon === undefined ? b.icon : d.icon, color: d.color === undefined ? b.color : d.color,
   }
-  if (next.name !== b.name || next.category_id !== b.category_id || next.end_rule !== b.end_rule || next.move_to_budget_id !== b.move_to_budget_id) {
+  if (next.name !== b.name || next.category_id !== b.category_id || next.end_rule !== b.end_rule || next.move_to_budget_id !== b.move_to_budget_id
+    || next.icon !== b.icon || next.color !== b.color) {
     entries.push({ table: 'budgets', row: next })
   }
 

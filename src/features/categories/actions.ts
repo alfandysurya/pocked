@@ -13,3 +13,12 @@ export const renameCategory = (c: Category, name: string) =>
 /** Archived categories stay on old records, shown as "(removed)" (FR-3.7). */
 export const setCategoryArchived = (c: Category, archived: boolean) =>
   push([{ table: 'categories', row: { ...c, archived_at: archived ? new Date().toISOString() : null, updated_at: stamp() } }])
+
+export const recolorCategory = (c: Category, color: string) =>
+  push([{ table: 'categories', row: { ...c, color, updated_at: stamp() } }])
+
+/** Writes the new sort of every category that moved, in one call. */
+export const saveOrder = (rows: Category[]) => {
+  const ts = stamp()
+  return push(rows.map((row) => ({ table: 'categories' as const, row: { ...row, updated_at: Math.max(ts, row.updated_at + 1) } })))
+}

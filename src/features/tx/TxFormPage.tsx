@@ -2,24 +2,28 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Card } from '../../ui/Card'
 import { PillButton } from '../../ui/PillButton'
-import { AmountInput, ChipPicker, ErrorText, Field, PageHeader, Segmented, TextInput, useAction } from '../../ui/forms'
+import { AmountInput, ChipPicker, ErrorText, Field, PageHeader, TextInput, useAction } from '../../ui/forms'
 import { parseIdr } from '../../domain/money'
 import { today } from '../../data/session'
 import { can, categoriesOf, nameOf, useLedger, type Ledger } from '../../data/hooks'
 import { db } from '../../data/db'
 import type { Transaction } from '../../data/types'
 import { addTransaction, setTransactionDeleted, updateTransaction, type TxDraft } from './actions'
+import { categoryColor } from '../budgets/parts'
+import { MoveForm, TransferView, TypeSwitch } from '../transfers/MoveForm'
 
 type Kind = 'expense' | 'topup'
 const perm = (k: Kind): 'add_expense' | 'add_topup' => (k === 'expense' ? 'add_expense' : 'add_topup')
 
 export default function TxFormPage() {
   const { id } = useParams()
+  const [params] = useSearchParams()
   const l = useLedger()
   if (!l) return <p className="text-muted">Loading…</p>
-  if (!id) return <TxForm l={l} />
+  if (!id) return params.get('type') === 'move' ? <MoveForm l={l} /> : <TxForm key={params.get('type') ?? ''} l={l} />
   const t = l.transactions.find((x) => x.id === id)
   if (!t) return <DeletedOrMissing id={id} l={l} />
+  if (t.type === 'transfer_in' || t.type === 'transfer_out') return <TransferView key={t.id} l={l} t={t} />
   return <TxForm key={t.id} l={l} t={t} />
 }
 
@@ -82,7 +86,7 @@ function TxForm({ l, t }: { l: Ledger; t?: Transaction }) {
     <form onSubmit={submit} className="flex flex-col gap-4">
       <PageHeader title={t ? (readOnly ? 'Record' : kind === 'expense' ? 'Edit expense' : 'Edit top-up') : kind === 'expense' ? 'Add expense' : 'Add top-up'} />
       <fieldset disabled={readOnly || busy} className="flex flex-col gap-4">
-        {!t ? <Segmented label="Type" value={kind} onChange={setKind} options={[{ value: 'expense', label: 'Expense' }, { value: 'topup', label: 'Top-up' }]} /> : null}
+        {!t ? <TypeSwitch value={kind} onChange={(k) => (k === 'move' ? navigate(`/tx/new?type=move${budgetId ? `&budget=${budgetId}` : ''}`, { replace: true }) : setKind(k))} /> : null}
         <Card className="flex flex-col gap-4">
           <Field label="Amount">{(id) => <AmountInput id={id} value={amount} onChange={setAmount} autoFocus={!t} />}</Field>
           <div className="flex flex-col gap-1.5">
@@ -95,7 +99,7 @@ function TxForm({ l, t }: { l: Ledger; t?: Transaction }) {
             <p className="text-sm font-medium">{kind === 'expense' ? 'Expense category' : 'Top-up category'}</p>
             {cats.length ? (
               <ChipPicker label="Category" value={categoryId} onChange={setCategoryId}
-                options={[...cats.map((c) => ({ value: c.id, label: c.name })),
+                options={[...cats.map((c) => ({ value: c.id, label: c.name, color: categoryColor(l, c) })),
                   ...(t && categoryId && !cats.some((c) => c.id === categoryId) ? [{ value: categoryId, label: `${l.categories.find((c) => c.id === categoryId)?.name ?? 'Category'} (removed)` }] : [])]} />
             ) : <p className="text-sm text-muted">This list is empty.</p>}
             {owner === l.me ? <Link to={`/settings/categories/${kind}`} className="text-xs font-medium underline">Edit categories</Link> : null}

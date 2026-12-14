@@ -56,13 +56,14 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   )
 }
 
-/** Chips to pick one item from a short list. */
-export function ChipPicker<T extends string>({ label, value, options, onChange }: { label: string; value: T | null; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+/** Chips to pick one item from a short list; an option may carry a colour dot (CSS colour). */
+export function ChipPicker<T extends string>({ label, value, options, onChange }: { label: string; value: T | null; options: { value: T; label: string; color?: string }[]; onChange: (v: T) => void }) {
   return (
     <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
       {options.map((o) => (
         <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)}
-          className={`min-h-10 rounded-full border px-4 text-sm font-medium ${value === o.value ? 'border-text bg-text text-white' : 'border-border bg-surface'}`}>
+          className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium ${value === o.value ? 'border-text bg-text text-white' : 'border-border bg-surface'}`}>
+          {o.color ? <span aria-hidden className="h-3 w-3 shrink-0 rounded-full border border-black/10" style={{ background: o.color }} /> : null}
           {o.label}
         </button>
       ))}

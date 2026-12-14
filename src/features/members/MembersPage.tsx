@@ -2,10 +2,12 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Card } from '../../ui/Card'
 import { PillButton } from '../../ui/PillButton'
-import { ErrorText, Field, PageHeader, TextInput, Toggle, useAction } from '../../ui/forms'
+import { AmountInput, ErrorText, Field, PageHeader, TextInput, Toggle, useAction } from '../../ui/forms'
+import { formatIdr, parseIdr } from '../../domain/money'
 import { can, isOwner, membersOf, nameOf, useLedger, type Ledger } from '../../data/hooks'
 import { DEFAULT_PERMISSIONS, PRIVILEGES, type Budget, type BudgetMember, type Permissions, type PrivilegeKey } from '../../data/types'
-import { inviteMember, removeMember, revokeInvite, setMemberPermissions } from './actions'
+import { SharedBadge } from '../budgets/parts'
+import { inviteMember, removeMember, revokeInvite, setContribution, setMemberPermissions } from './actions'
 
 export default function MembersPage() {
   const { id = '' } = useParams()
@@ -18,7 +20,10 @@ export default function MembersPage() {
   const pending = l.invites.filter((i) => i.budget_id === b.id && i.status === 'pending')
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title={`${b.name} · members`} />
+      <PageHeader title={`${b.name} · members`} action={<SharedBadge l={l} budgetId={b.id} />} />
+      <p className="-mt-2 text-sm text-muted">
+        {membersOf(l, b.id).length > 1 ? 'Shared: every member sees this budget and its records.' : 'Private: only you can see this budget. Inviting someone shares it.'}
+      </p>
       <Card>
         <ul className="divide-y divide-border">
           {membersOf(l, b.id).map((m) => <MemberRow key={m.user_id} l={l} b={b} m={m} />)}
@@ -55,9 +60,11 @@ function MemberRow({ l, b, m }: { l: Ledger; b: Budget; m: BudgetMember }) {
         <div className="min-w-0">
           <p className="truncate font-medium">{nameOf(l, m.user_id)}</p>
           <p className="text-xs text-muted">{summary(m.permissions, m.role)}</p>
+          {m.role === 'member' ? <p className="amount text-xs text-muted">Contributes {formatIdr(m.contribution ?? 0)} per period</p> : null}
         </div>
         {editable ? <PillButton variant="ghost" className="min-h-10 px-3 text-sm" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Close' : 'Privileges'}</PillButton> : null}
       </div>
+      {m.role === 'member' && !b.archived_at && (isOwner(l, b.id) || m.user_id === l.me) ? <Contribution b={b} m={m} self={m.user_id === l.me} /> : null}
       {open ? (
         <div className="mt-2 flex flex-col gap-2">
           <PermissionEditor value={perms} onChange={setPerms} />
@@ -71,6 +78,38 @@ function MemberRow({ l, b, m }: { l: Ledger; b: Budget; m: BudgetMember }) {
         </div>
       ) : null}
     </li>
+  )
+}
+
+/** The member's agreed amount per period, used by their plan (FR-2.10). The owner sets anyone's; a member sets their own. */
+function Contribution({ b, m, self }: { b: Budget; m: BudgetMember; self: boolean }) {
+  const [editing, setEditing] = useState(false)
+  const [value, setValue] = useState(String(m.contribution ?? 0))
+  const { busy, error, setError, run } = useAction()
+  if (!editing) {
+    return (
+      <button type="button" className="mt-1 text-xs font-medium underline" onClick={() => { setValue(String(m.contribution ?? 0)); setEditing(true) }}>
+        {self ? 'Change my contribution' : 'Change contribution'}
+      </button>
+    )
+  }
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    const parsed = parseIdr(value)
+    if (parsed === null) return setError('Enter an amount of zero or more.')
+    void run(async () => { await setContribution(b.id, m.user_id, parsed); setEditing(false) })
+  }
+  return (
+    <form onSubmit={submit} className="mt-2 flex flex-col gap-2 rounded-input bg-canvas p-3">
+      <Field label={self ? 'Your contribution each period' : 'Their contribution each period'} hint="Counts toward the plan of the person contributing. It does not move money by itself.">
+        {(id) => <AmountInput id={id} value={value} onChange={setValue} />}
+      </Field>
+      <ErrorText>{error}</ErrorText>
+      <div className="flex gap-2">
+        <PillButton type="submit" className="min-h-11 px-4 text-sm" disabled={busy}>{busy ? 'Saving…' : 'Save'}</PillButton>
+        <PillButton type="button" variant="ghost" className="min-h-11 px-4 text-sm" onClick={() => setEditing(false)}>Cancel</PillButton>
+      </div>
+    </form>
   )
 }
 

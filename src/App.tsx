@@ -13,6 +13,7 @@ const TxListPage = lazy(() => import('./features/tx/TxListPage'))
 const BudgetFormPage = lazy(() => import('./features/budgets/BudgetFormPage'))
 const MembersPage = lazy(() => import('./features/members/MembersPage'))
 const ArchiveBudgetPage = lazy(() => import('./features/budgets/ArchivePages').then((m) => ({ default: m.ArchiveBudgetPage })))
+const PlanPage = lazy(() => import('./features/plan/PlanPage'))
 const ArchivedBudgetsPage = lazy(() => import('./features/budgets/ArchivePages').then((m) => ({ default: m.ArchivedBudgetsPage })))
 
 export function App() {
@@ -32,7 +33,7 @@ export function App() {
               <Route path="/budgets/:id/edit" element={<BudgetFormPage />} />
               <Route path="/budgets/:id/members" element={<MembersPage />} />
               <Route path="/budgets/:id/archive" element={<ArchiveBudgetPage />} />
-              <Route path="/plan" element={<ComingSoon title="Plan" milestone="M3">Allocate every rupiah of your income across your budgets.</ComingSoon>} />
+              <Route path="/plan" element={<PlanPage />} />
               <Route path="/dashboard" element={<ComingSoon title="Dashboard" milestone="M2">Charts by payday period, with CSV and PDF export in M3.</ComingSoon>} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/settings/categories/:type" element={<CategoriesPage />} />

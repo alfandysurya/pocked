@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db'
 import { useSession } from './session'
 import { rulesOf } from './sync'
-import type { Budget, BudgetAmount, BudgetInvite, BudgetMember, BudgetPayday, Carry, Category, CategoryType, Notice, Permissions, PrivilegeKey, Profile, Transaction } from './types'
+import type { Budget, BudgetAmount, BudgetInvite, BudgetMember, BudgetPayday, Carry, Category, CategoryType, Income, Notice, Permissions, PrivilegeKey, Profile, Transaction } from './types'
 import type { BudgetInput } from '../domain/summary'
 
 export type Ledger = {
@@ -21,15 +21,20 @@ export type Ledger = {
   paydays: BudgetPayday[]
   amounts: BudgetAmount[]
   inputs: Map<string, BudgetInput>
+  /** The user's own income rows (plan view), deleted ones left out. */
+  incomes: Income[]
+  /** Period-end entries (carries rows) visible to the user, deleted ones left out. */
+  carries: Carry[]
 }
 
 const all = <T,>(t: string) => db.table(t).toArray() as Promise<T[]>
 
 async function loadLedger(me: string | null): Promise<Ledger> {
-  const [members, budgets, profiles, categories, invites, notices, transactions, paydays, amounts, carries] = await Promise.all([
+  const [members, budgets, profiles, categories, invites, notices, transactions, paydays, amounts, carries, incomes] = await Promise.all([
     all<BudgetMember>('budget_members'), all<Budget>('budgets'), all<Profile>('profiles'), all<Category>('categories'),
     all<BudgetInvite>('budget_invites'), all<Notice>('notices'), all<Transaction>('transactions'),
     all<BudgetPayday>('budget_paydays'), all<BudgetAmount>('budget_amounts'), all<Carry>('carries'),
+    all<Income>('incomes'),
   ])
   const myMembership = new Map(members.filter((m) => m.user_id === me && !m.removed_at).map((m) => [m.budget_id, m]))
   const mine = budgets.filter((b) => myMembership.has(b.id)).sort((a, b) => a.name.localeCompare(b.name))
@@ -51,6 +56,8 @@ async function loadLedger(me: string | null): Promise<Ledger> {
     invites, notices: notices.filter((n) => n.user_id === me),
     transactions: transactions.filter((t) => !t.deleted_at && myMembership.has(t.budget_id)),
     paydays, amounts, inputs,
+    incomes: incomes.filter((i) => i.user_id === me && !i.deleted_at),
+    carries: carries.filter((c) => !c.deleted_at),
   }
 }
 
