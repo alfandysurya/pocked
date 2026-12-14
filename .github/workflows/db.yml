@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
-        with: { version: latest }
+        with: { version: 3.6.0 }
       - run: supabase link --project-ref ${{ secrets.SUPABASE_PROJECT_REF }}
       # The CLI targets the local stack by default; --remote uses the linked project
       - run: supabase db push --remote --yes
