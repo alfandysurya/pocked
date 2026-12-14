@@ -3,12 +3,17 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vite'
+import { fileURLToPath } from 'node:url'
 
 // BASE_PATH lets the same build run at a sub-path (GitHub Pages: /pocked/). Default '/'.
 const base = process.env.BASE_PATH ?? '/'
 
+// jsPDF's optional html/SVG helpers; the PDF report draws with vector calls only.
+const jspdfStub = fileURLToPath(new URL('./src/features/export/unused-stub.ts', import.meta.url))
+
 export default defineConfig({
   base,
+  resolve: { alias: { html2canvas: jspdfStub, dompurify: jspdfStub, canvg: jspdfStub } },
   define: {
     // Shown in Settings so it is easy to tell which build a phone is running.
     __BUILD_ID__: JSON.stringify(`${(process.env.GITHUB_SHA ?? 'local').slice(0, 7)} · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`),
