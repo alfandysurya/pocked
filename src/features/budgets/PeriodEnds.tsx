@@ -65,6 +65,7 @@ function Entry({ l, b, c, action }: { l: Ledger; b: Budget; c: Carry; action: Re
       ) : null}
       {action === 'move_instead' && picking ? (
         <div className="flex flex-wrap items-center gap-2">
+          <p className="w-full text-xs text-muted">Move the {formatIdr(c.amount)} to another budget {b.owner_id === l.me ? 'you own' : 'the owner owns'}:</p>
           <Select aria-label="Move it to" value={target} onChange={(e) => setTarget(e.target.value)} className="w-auto min-w-40 flex-1">
             {targets.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </Select>

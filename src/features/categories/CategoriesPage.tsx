@@ -30,6 +30,7 @@ export default function CategoriesPage() {
     const n = name.trim()
     if (!n) return
     setRestore(null)
+    setError(null)
     if (activeNamed(list, n)) return setError(`“${n}” is already in this list.`)
     const old = archivedNamed(list, n)
     if (old) return setRestore(old)
@@ -50,7 +51,7 @@ export default function CategoriesPage() {
           ))}
         </ul>
         <form onSubmit={submit} className="mt-3 flex gap-2">
-          <TextInput aria-label="New category name" maxLength={40} placeholder="New category" value={name} onChange={(e) => { setName(e.target.value); setRestore(null) }} />
+          <TextInput aria-label="New category name" maxLength={40} placeholder="New category" value={name} onChange={(e) => { setName(e.target.value); setRestore(null); setError(null) }} />
           <PillButton type="submit" disabled={busy || !name.trim()}>Add</PillButton>
         </form>
         {restore ? (
@@ -83,6 +84,7 @@ function CategoryRow({ l, c, onUp, onDown, moving }: { l: Ledger; c: Category; o
   const [mode, setMode] = useState<'view' | 'rename' | 'colour'>('view')
   const [name, setName] = useState(c.name)
   const { busy, error, run } = useAction()
+  const textBtn = 'min-h-11 rounded-full px-2.5 text-sm font-semibold hover:bg-track disabled:text-muted'
   const iconBtn = 'grid h-11 w-11 place-items-center rounded-full hover:bg-track disabled:opacity-30'
   return (
     <li className="py-2">
@@ -97,17 +99,17 @@ function CategoryRow({ l, c, onUp, onDown, moving }: { l: Ledger; c: Category; o
             <span aria-hidden className="h-4 w-4 shrink-0 rounded-full border border-black/10" style={{ background: categoryColor(l, c) }} />
             <span className={`truncate ${c.archived_at ? 'text-muted' : 'font-medium'}`}>{c.name}</span>
           </span>
-          <span className="flex shrink-0 items-center">
+          <span className="-mr-2 flex flex-wrap items-center">
             {!c.archived_at ? (
               <>
                 <button type="button" className={iconBtn} aria-label={`Move ${c.name} up`} disabled={!onUp || moving} onClick={onUp}>{arrow('M12 19V5M5 12l7-7 7 7')}</button>
                 <button type="button" className={iconBtn} aria-label={`Move ${c.name} down`} disabled={!onDown || moving} onClick={onDown}>{arrow('M12 5v14M19 12l-7 7-7-7')}</button>
-                <PillButton variant="ghost" className="min-h-11 px-3 text-sm" aria-expanded={mode === 'colour'} onClick={() => setMode(mode === 'colour' ? 'view' : 'colour')}>Colour</PillButton>
-                <PillButton variant="ghost" className="min-h-11 px-3 text-sm" onClick={() => setMode('rename')}>Rename</PillButton>
+                <button type="button" className={textBtn} aria-expanded={mode === 'colour'} onClick={() => setMode(mode === 'colour' ? 'view' : 'colour')}>Colour</button>
+                <button type="button" className={textBtn} onClick={() => setMode('rename')}>Rename</button>
               </>
             ) : null}
-            <PillButton variant="ghost" className="min-h-11 px-3 text-sm" disabled={busy}
-              onClick={() => void run(() => setCategoryArchived(c, !c.archived_at))}>{c.archived_at ? 'Restore' : 'Archive'}</PillButton>
+            <button type="button" className={textBtn} disabled={busy}
+              onClick={() => void run(() => setCategoryArchived(c, !c.archived_at))}>{c.archived_at ? 'Restore' : 'Archive'}</button>
           </span>
         </div>
       )}
