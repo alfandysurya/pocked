@@ -15,3 +15,12 @@ it('login asks for an email code', () => {
   expect(screen.getByLabelText('Email')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Email me a sign-in code' })).toBeTruthy()
 })
+
+it('moves the wide-screen menu between side and top', async () => {
+  localStorage.removeItem('pocked-nav')
+  render(<App />)
+  const toTop = await screen.findByRole('button', { name: 'Move the menu to the top' })
+  toTop.click()
+  expect(await screen.findByRole('button', { name: 'Move the menu to the side' })).toBeTruthy()
+  expect(localStorage.getItem('pocked-nav')).toBe('top')
+})
