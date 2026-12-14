@@ -65,7 +65,11 @@ jobs:
             cat /tmp/res
           }
           org=$(api "https://api.supabase.com/v1/projects/$REF" | jq -r .organization_id)
-          emails=$(api "https://api.supabase.com/v1/organizations/$org/members" | jq -r '.[].email | select(. != null)')
+          if ! members=$(api "https://api.supabase.com/v1/organizations/$org/members"); then
+            echo "::notice::The token cannot read organisation members; add your email to allowed_emails in the SQL editor instead"
+            exit 0
+          fi
+          emails=$(jq -r '.[].email | select(. != null)' <<< "$members")
           for e in $emails; do echo "::add-mask::$e"; done
           [ -n "$emails" ] || { echo "No member emails found"; exit 1; }
           sql=$(printf '%s\n' $emails | jq -Rrs 'split("\n") | map(select(length > 0) | gsub("'"'"'"; "")) |
