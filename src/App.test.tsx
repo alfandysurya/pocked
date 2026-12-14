@@ -13,5 +13,5 @@ it('opens the shell on Home when Supabase is not configured', async () => {
 it('login asks for an email code', () => {
   render(<LoginScreen />)
   expect(screen.getByLabelText('Email')).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'Email me a code' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Email me a sign-in code' })).toBeTruthy()
 })

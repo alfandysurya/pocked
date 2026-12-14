@@ -56,13 +56,13 @@ export function LoginScreen() {
             <input id="login-email" type="email" required autoComplete="email" inputMode="email" value={email}
               onChange={(e) => setEmail(e.target.value)} className={input} />
             <PillButton type="submit" variant={googleEnabled ? 'secondary' : 'primary'} block disabled={busy || !email.includes('@')}>
-              {busy ? 'Sending…' : 'Email me a code'}
+              {busy ? 'Sending…' : 'Email me a sign-in code'}
             </PillButton>
           </form>
         </div>
       ) : (
         <form onSubmit={submitCode} className="flex flex-col gap-3 rounded-card border border-border bg-surface p-5">
-          <p className="text-sm">We sent a 6-digit code to <b>{email}</b>.</p>
+          <p className="text-sm">We emailed <b>{email}</b>. Tap the sign-in link in it, or type the 6-digit code if the email has one.</p>
           <label className="text-sm font-medium" htmlFor="login-code">Code</label>
           <input id="login-code" required autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
