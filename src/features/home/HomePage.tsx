@@ -149,7 +149,7 @@ function Budgets({ l }: { l: Ledger }) {
       </div>
       {goals.length ? (
         <div className="pk-stagger grid gap-3 md:grid-cols-2">
-          {goals.map(({ b, s }) => <GoalCard key={b.id} l={l} b={b} s={s} index={l.budgets.indexOf(b)} />)}
+          {goals.map(({ b, s }, i) => <GoalCard key={b.id} l={l} b={b} s={s} index={i} />)}
         </div>
       ) : (
         <Link to="/budgets/new?kind=goal" className="pk-press flex items-center gap-3 rounded-card border-2 border-dashed border-border p-4 hover:border-text/30">
