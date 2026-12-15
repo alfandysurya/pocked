@@ -83,10 +83,11 @@ export function AppShell() {
   )
 }
 
-const ADD_ITEMS: { to: string; label: string; hint: string; icon: ReactNode }[] = [
-  { to: '/tx/new?type=expense', label: 'Add expense', hint: 'Money spent from a budget', icon: icon(<><path d="M12 19V5M6 11l6-6 6 6" /></>) },
-  { to: '/tx/new?type=topup', label: 'Add top-up', hint: 'Extra money into a budget', icon: icon(<><path d="M12 5v14M6 13l6 6 6-6" /></>) },
-  { to: '/budgets/new', label: 'New budget', hint: 'A pocket for each payday', icon: icon(<><rect x="3" y="6" width="18" height="14" rx="3" /><path d="M3 10h18M12 13v4M10 15h4" /></>) },
+// Each item has its own tint: red for spending, green for money in, grey for a new budget.
+const ADD_ITEMS: { to: string; label: string; hint: string; icon: ReactNode; tone: string; dot: string }[] = [
+  { to: '/tx/new?type=expense', label: 'Add expense', hint: 'Money spent from a budget', icon: icon(<><path d="M12 19V5M6 11l6-6 6 6" /></>), tone: 'bg-danger/12 hover:bg-danger/20', dot: 'bg-danger text-white' },
+  { to: '/tx/new?type=topup', label: 'Add top-up', hint: 'Extra money into a budget', icon: icon(<><path d="M12 5v14M6 13l6 6 6-6" /></>), tone: 'bg-lime/20 hover:bg-lime/30', dot: 'bg-lime text-ink' },
+  { to: '/budgets/new', label: 'New budget', hint: 'A pocket for each payday', icon: icon(<><rect x="3" y="6" width="18" height="14" rx="3" /><path d="M3 10h18M12 13v4M10 15h4" /></>), tone: 'bg-track hover:bg-border', dot: 'bg-muted text-surface' },
 ]
 
 /** The floating + button: opens a small menu to add an expense, a top-up or a budget. */
@@ -116,10 +117,10 @@ function AddMenu({ compact }: { compact: boolean }) {
     <>
       {shown ? <div aria-hidden data-state={state} className="pk-veil fixed inset-0 z-[35]" onClick={close} /> : null}
       {shown ? (
-        <div id="add-menu" data-compact={compact} data-state={state} inert={!open} className={`pk-pop fixed z-40 flex w-64 flex-col gap-1 rounded-card border border-border bg-surface p-2 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.35)] ${pos} mb-16`}>
+        <div id="add-menu" data-compact={compact} data-state={state} inert={!open} className={`pk-pop fixed z-40 flex w-64 flex-col gap-1.5 rounded-card border border-border bg-surface p-2 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.35)] ${pos} mb-16`}>
           {ADD_ITEMS.map((it) => (
-            <Link key={it.to} to={it.to} className="flex min-h-14 items-center gap-3 rounded-input px-3 py-2 hover:bg-track focus-visible:bg-track">
-              <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-lime text-ink">{it.icon}</span>
+            <Link key={it.to} to={it.to} className={`flex min-h-14 items-center gap-3 rounded-input px-3 py-2 ${it.tone}`}>
+              <span aria-hidden className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${it.dot}`}>{it.icon}</span>
               <span className="flex flex-col"><span className="font-medium">{it.label}</span><span className="text-xs text-muted">{it.hint}</span></span>
             </Link>
           ))}
