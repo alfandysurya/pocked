@@ -6,6 +6,7 @@ import HomePage from './features/home/HomePage'
 import TxFormPage from './features/tx/TxFormPage'
 import BudgetDetailPage from './features/budgets/BudgetDetailPage'
 import { Toaster } from './ui/Toast'
+import { rememberConsentRequest, ResumeConsent } from './features/oauth/pending'
 
 // The tab pages' code, so it can be fetched and compiled while the app is idle instead of on the first tap.
 const load = {
@@ -25,6 +26,8 @@ function prefetchPages() {
 if (typeof window !== 'undefined' && import.meta.env.PROD) window.addEventListener('load', prefetchPages, { once: true })
 
 const SettingsPage = lazy(load.settings)
+const ConsentPage = lazy(() => import('./features/oauth/ConsentPage'))
+if (typeof window !== 'undefined') rememberConsentRequest()
 const CategoriesPage = lazy(() => import('./features/categories/CategoriesPage'))
 const TxListPage = lazy(load.txList)
 const BudgetFormPage = lazy(load.budgetForm)
@@ -40,7 +43,9 @@ export function App() {
     <AuthGate>
       <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}>
         <Suspense fallback={<div className="grid h-full place-items-center text-muted">Loading…</div>}>
+          <ResumeConsent />
           <Routes>
+            <Route path="/oauth/consent" element={<ConsentPage />} />
             <Route element={<AppShell />}>
               <Route path="/" element={<HomePage />} />
               <Route path="/tx" element={<TxListPage />} />

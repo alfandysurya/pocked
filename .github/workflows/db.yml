@@ -41,6 +41,15 @@ jobs:
             -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$body" \
             || { cat /tmp/out; exit 1; }
           echo "Auth settings applied"
+      # OAuth 2.1 server for the Claude connector: Claude registers itself, and people approve it on the app's
+      # consent page (Site URL + /oauth/consent). Skips itself with a notice if the plan does not offer it.
+      - name: OAuth server for the Claude connector
+        run: |
+          body='{"oauth_server_enabled":true,"oauth_server_allow_dynamic_registration":true,"oauth_server_authorization_path":"/oauth/consent"}'
+          code=$(curl -sS -o /tmp/out -w '%{http_code}' -X PATCH "https://api.supabase.com/v1/projects/$REF/config/auth" \
+            -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$body")
+          if [ "$code" = 200 ]; then echo "OAuth server on"
+          else echo "::warning::OAuth server not turned on ($code): $(jq -r '.message // empty' /tmp/out)"; fi
       # Free projects on Supabase's built-in mailer cannot change email templates, so the email
       # carries a sign-in link (the app accepts it). Once custom SMTP is set up, this step
       # switches the email to the 6-digit code. It skips itself until then.
@@ -77,3 +86,16 @@ jobs:
             (map("'"'"'" + . + "'"'"'") | join(",")) + "]), '"'"'admin'"'"' on conflict do nothing"')
           api "https://api.supabase.com/v1/projects/$REF/database/query" -X POST -d "$(jq -n --arg q "$sql" '{query: $q}')" > /dev/null
           echo "Allowlisted $(printf '%s\n' $emails | grep -c @) email(s)"
+
+  # Edge Functions: the MCP server that lets Claude read budgets and add expenses (supabase/functions/mcp)
+  functions:
+    needs: push
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with: { version: 3.6.0 }
+      - run: supabase functions deploy mcp --no-verify-jwt --use-api --project-ref ${{ secrets.SUPABASE_PROJECT_REF }}

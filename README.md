@@ -47,6 +47,20 @@ budget this period (and goals in the large size), and opens Pockéd when tapped.
   turned off in Settings. A key only reads.
 - The script template is `src/features/widget/scriptable/pocked-widget.js`; the app fills in the addresses and the key.
 
+## Claude connector (MCP)
+
+`supabase/functions/mcp` is a remote MCP server, so Claude can answer "what's left in Food?" or "I spent 45k on lunch"
+for the signed-in person. Tools: `get_budget_summary`, `list_budgets`, `list_transactions`, `add_expense`, `add_topup`,
+`delete_transaction`. Every call runs with the person's own token, so row level security applies as in the app.
+
+- Sign-in: Supabase Auth's OAuth 2.1 server with dynamic client registration. Supabase sends people to the app's
+  consent page (`/oauth/consent`, `src/features/oauth/ConsentPage.tsx`), where they allow or deny.
+- Deploy: the **Apply database migrations** workflow turns the OAuth server on and deploys the function
+  (`--no-verify-jwt`: the server answers the sign-in challenge itself and checks each token with Supabase Auth).
+- Connect: in Claude, Settings › Connectors › Add custom connector, with the address shown in Pockéd › Settings ›
+  Claude (`https://<project-ref>.supabase.co/functions/v1/mcp`).
+- Tests: `supabase/functions/mcp/server.test.ts` (Vitest, fake database).
+
 ## Local development
 
 ```bash
