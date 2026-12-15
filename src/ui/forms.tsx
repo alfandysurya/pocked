@@ -56,17 +56,29 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   )
 }
 
-/** Chips to pick one item from a short list; an option may carry a colour dot (CSS colour). */
-export function ChipPicker<T extends string>({ label, value, options, onChange }: { label: string; value: T | null; options: { value: T; label: string; color?: string }[]; onChange: (v: T) => void }) {
+/** Chips to pick one item from a list; an option may carry an icon or a colour dot (CSS colour). Past 8 options a
+ *  search box filters them by name (the chosen one always stays). */
+export function ChipPicker<T extends string>({ label, value, options, onChange }: { label: string; value: T | null; options: { value: T; label: string; color?: string; icon?: string | null }[]; onChange: (v: T) => void }) {
+  const [q, setQ] = useState('')
+  const term = q.trim().toLowerCase()
+  const shown = term ? options.filter((o) => o.value === value || o.label.toLowerCase().includes(term)) : options
   return (
+    <div className="flex flex-col gap-2">
+    {options.length > 8 ? (
+      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${label.toLowerCase()}`} aria-label={`Search ${label.toLowerCase()}`}
+        className="min-h-10 w-full rounded-full border border-border bg-surface px-4 text-sm outline-none focus:border-text" />
+    ) : null}
     <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
-      {options.map((o) => (
+      {shown.map((o) => (
         <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)}
           className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium ${value === o.value ? 'border-text bg-text text-on-text' : 'border-border bg-surface'}`}>
-          {o.color ? <span aria-hidden className="h-3 w-3 shrink-0 rounded-full border border-black/10" style={{ background: o.color }} /> : null}
+          {o.icon ? <span aria-hidden className="text-base leading-none">{o.icon}</span>
+            : o.color ? <span aria-hidden className="h-3 w-3 shrink-0 rounded-full border border-black/10" style={{ background: o.color }} /> : null}
           {o.label}
         </button>
       ))}
+      {term && shown.length === (value ? 1 : 0) ? <p className="text-sm text-muted">No {label.toLowerCase()} matches “{q.trim()}”.</p> : null}
+    </div>
     </div>
   )
 }

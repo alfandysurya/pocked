@@ -100,7 +100,7 @@ function TxForm({ l, t }: { l: Ledger; t?: Transaction }) {
             <p className="text-sm font-medium">{kind === 'expense' ? 'Expense category' : 'Top-up category'}</p>
             {cats.length ? (
               <ChipPicker label="Category" value={categoryId} onChange={setCategoryId}
-                options={[...cats.map((c) => ({ value: c.id, label: c.name, color: categoryColor(l, c) })),
+                options={[...cats.map((c) => ({ value: c.id, label: c.name, color: categoryColor(l, c), icon: c.icon })),
                   ...(t && categoryId && !cats.some((c) => c.id === categoryId) ? [{ value: categoryId, label: `${l.categories.find((c) => c.id === categoryId)?.name ?? 'Category'} (removed)` }] : [])]} />
             ) : <p className="text-sm text-muted">This list is empty.</p>}
             {owner === l.me ? <Link to={`/settings/categories/${kind}`} className="text-xs font-medium underline">Edit categories</Link> : null}

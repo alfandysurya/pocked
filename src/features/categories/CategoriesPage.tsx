@@ -3,11 +3,11 @@ import { Navigate, useParams } from 'react-router-dom'
 import { Card } from '../../ui/Card'
 import { PillButton } from '../../ui/PillButton'
 import { ErrorText, PageHeader, TextInput, useAction } from '../../ui/forms'
-import { ColorPicker } from '../../ui/palette'
+import { ColorPicker, IconPicker } from '../../ui/palette'
 import { categoriesOf, useLedger, type Ledger } from '../../data/hooks'
 import type { Category, CategoryType } from '../../data/types'
 import { categoryColor } from '../budgets/parts'
-import { addCategory, recolorCategory, renameCategory, saveOrder, setCategoryArchived } from './actions'
+import { addCategory, recolorCategory, renameCategory, saveOrder, setCategoryArchived, setCategoryIcon } from './actions'
 import { activeNamed, archivedNamed, moveInList } from './order'
 
 const TITLES: Record<CategoryType, string> = { budget: 'Budget categories', expense: 'Expense categories', topup: 'Top-up categories' }
@@ -81,7 +81,7 @@ const arrow = (d: string) => (
 )
 
 function CategoryRow({ l, c, onUp, onDown, moving }: { l: Ledger; c: Category; onUp?: () => void; onDown?: () => void; moving?: boolean }) {
-  const [mode, setMode] = useState<'view' | 'rename' | 'colour'>('view')
+  const [mode, setMode] = useState<'view' | 'rename' | 'colour' | 'icon'>('view')
   const [name, setName] = useState(c.name)
   const { busy, error, run } = useAction()
   const textBtn = 'min-h-11 rounded-full px-2.5 text-sm font-semibold hover:bg-track disabled:text-muted'
@@ -96,7 +96,9 @@ function CategoryRow({ l, c, onUp, onDown, moving }: { l: Ledger; c: Category; o
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-x-2">
           <span className="flex min-w-0 items-center gap-3">
-            <span aria-hidden className="h-4 w-4 shrink-0 rounded-full border border-black/10" style={{ background: categoryColor(l, c) }} />
+            {c.icon
+              ? <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-base" style={{ background: categoryColor(l, c) }}>{c.icon}</span>
+              : <span aria-hidden className="mx-2 h-4 w-4 shrink-0 rounded-full border border-black/10" style={{ background: categoryColor(l, c) }} />}
             <span className={`truncate ${c.archived_at ? 'text-muted' : 'font-medium'}`}>{c.name}</span>
           </span>
           <span className="-mr-2 flex flex-wrap items-center">
@@ -104,6 +106,7 @@ function CategoryRow({ l, c, onUp, onDown, moving }: { l: Ledger; c: Category; o
               <>
                 <button type="button" className={iconBtn} aria-label={`Move ${c.name} up`} disabled={!onUp || moving} onClick={onUp}>{arrow('M12 19V5M5 12l7-7 7 7')}</button>
                 <button type="button" className={iconBtn} aria-label={`Move ${c.name} down`} disabled={!onDown || moving} onClick={onDown}>{arrow('M12 5v14M19 12l-7 7-7-7')}</button>
+                <button type="button" className={textBtn} aria-expanded={mode === 'icon'} onClick={() => setMode(mode === 'icon' ? 'view' : 'icon')}>Icon</button>
                 <button type="button" className={textBtn} aria-expanded={mode === 'colour'} onClick={() => setMode(mode === 'colour' ? 'view' : 'colour')}>Colour</button>
                 <button type="button" className={textBtn} onClick={() => setMode('rename')}>Rename</button>
               </>
@@ -113,6 +116,12 @@ function CategoryRow({ l, c, onUp, onDown, moving }: { l: Ledger; c: Category; o
           </span>
         </div>
       )}
+      {mode === 'icon' ? (
+        <div className="mt-2">
+          <IconPicker label={`Icon for ${c.name}`} value={c.icon} name={c.name}
+            onChange={(icon) => void run(async () => { await setCategoryIcon(c, icon); setMode('view') })} />
+        </div>
+      ) : null}
       {mode === 'colour' ? (
         <div className="mt-2">
           <ColorPicker label={`Colour for ${c.name}`} value={c.color}

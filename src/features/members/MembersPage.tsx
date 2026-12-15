@@ -1,3 +1,4 @@
+import { Avatar } from '../../ui/Avatar'
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Card } from '../../ui/Card'
@@ -59,10 +60,13 @@ function MemberRow({ l, b, m }: { l: Ledger; b: Budget; m: BudgetMember }) {
   return (
     <li className="py-3">
       <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
+        <div className="flex min-w-0 items-center gap-3">
+          <Avatar profile={l.profiles.get(m.user_id)} size={40} />
+          <div className="min-w-0">
           <p className="truncate font-medium">{nameOf(l, m.user_id)}</p>
           <p className="text-xs text-muted">{summary(m.permissions, m.role)}</p>
           {m.role === 'member' ? <p className="amount text-xs text-muted">Contributes {formatIdr(m.contribution ?? 0)} per period</p> : null}
+          </div>
         </div>
         {editable ? <PillButton variant="ghost" className="min-h-10 px-3 text-sm" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Close' : 'Privileges'}</PillButton> : null}
       </div>

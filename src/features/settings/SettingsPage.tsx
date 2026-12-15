@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
+import { Avatar, pictureFromFile } from '../../ui/Avatar'
 import { Link } from 'react-router-dom'
 import { signOut, supabaseConfigured, useAuthState } from '../../data/auth'
 import { Card } from '../../ui/Card'
@@ -79,6 +80,7 @@ function ProfileForm({ p }: { p: Profile }) {
     <Card>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <h2 className="font-semibold">Profile</h2>
+        <ProfilePhoto p={p} name={name} />
         <Field label="Your name" hint="Shown to people you share budgets with.">
           {(id) => <TextInput id={id} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />}
         </Field>
@@ -94,6 +96,34 @@ function ProfileForm({ p }: { p: Profile }) {
         <PillButton type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</PillButton>
       </form>
     </Card>
+  )
+}
+
+/** Profile picture: pick a photo (cropped to a square and shrunk to a few KB), saved straight away. */
+function ProfilePhoto({ p, name }: { p: Profile; name: string }) {
+  const input = useRef<HTMLInputElement>(null)
+  const { busy, error, run } = useAction()
+  const save = (avatar_url: string | null) => push([{ table: 'profiles', row: { ...p, avatar_url, updated_at: stamp() } }])
+  const preview = { ...p, display_name: name.trim() || p.display_name }
+  return (
+    <div className="flex items-center gap-4">
+      <button type="button" onClick={() => input.current?.click()} aria-label="Change profile picture" className="pk-press relative rounded-full">
+        <Avatar profile={preview} size={72} />
+        <span aria-hidden className="absolute -right-0.5 -bottom-0.5 grid h-7 w-7 place-items-center rounded-full border-2 border-surface bg-text text-on-text">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+        </span>
+      </button>
+      <div className="flex flex-col items-start gap-1">
+        <button type="button" disabled={busy} onClick={() => input.current?.click()} className="min-h-10 rounded-full px-1 text-sm font-semibold hover:underline">
+          {busy ? 'Saving…' : p.avatar_url ? 'Change photo' : 'Add a photo'}
+        </button>
+        {p.avatar_url ? <button type="button" disabled={busy} onClick={() => void run(() => save(null))} className="min-h-10 rounded-full px-1 text-sm text-muted hover:underline">Remove photo</button> : null}
+        <p className="text-xs text-muted">Shown to people you share budgets with.</p>
+        <ErrorText>{error}</ErrorText>
+      </div>
+      <input ref={input} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void run(async () => save(await pictureFromFile(f))) }} />
+    </div>
   )
 }
 

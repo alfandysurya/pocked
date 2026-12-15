@@ -1,3 +1,4 @@
+import { Avatar } from '../../ui/Avatar'
 import { Link } from 'react-router-dom'
 import { Card } from '../../ui/Card'
 import { ProgressBar } from '../../ui/ProgressBar'
@@ -17,12 +18,6 @@ export function PeriodChip({ start, end, note }: { start: string; end: string; n
   )
 }
 
-function initials(l: Ledger, userId: string): string {
-  const p = l.profiles.get(userId)
-  const base = (p?.display_name || p?.email?.split('@')[0] || '?').trim()
-  const words = base.split(/[\s._-]+/).filter(Boolean)
-  return ((words.length > 1 ? words[0][0] + words[1][0] : base.slice(0, 2)) || '?').toUpperCase()
-}
 
 /** "Shared with" avatar row for a shared budget, a lock for a private one (FR-1.7). */
 export function SharedBadge({ l, budgetId }: { l: Ledger; budgetId: string }) {
@@ -42,9 +37,7 @@ export function SharedBadge({ l, budgetId }: { l: Ledger; budgetId: string }) {
   return (
     <span role="img" aria-label={label} title={label} className="flex shrink-0 items-center">
       {shown.map((m, i) => (
-        <span key={m.user_id} aria-hidden className={`grid h-8 w-8 place-items-center rounded-full border-2 border-surface text-[11px] font-semibold text-ink ${['bg-yellow', 'bg-orange', 'bg-lime'][i % 3]} ${i ? '-ml-2' : ''}`}>
-          {initials(l, m.user_id)}
-        </span>
+        <Avatar key={m.user_id} profile={l.profiles.get(m.user_id)} size={32} tint={i} className={`border-2 border-surface ${i ? '-ml-2' : ''}`} />
       ))}
       {others.length > shown.length ? <span aria-hidden className="-ml-2 grid h-8 w-8 place-items-center rounded-full border-2 border-surface bg-track text-[11px] font-semibold">+{others.length - shown.length}</span> : null}
     </span>
@@ -138,7 +131,7 @@ export function TxItem({ l, t, showBudget = true }: { l: Ledger; t: Transaction;
     <div className="flex items-center gap-3 py-3">
       <span aria-hidden className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-semibold ${cat ? '' : plus ? 'bg-lime/40' : 'bg-track'}`}
         style={cat ? { background: categoryColor(l, cat) } : undefined}>
-        {t.type.startsWith('transfer') ? '⇄' : label.slice(0, 1)}
+        {t.type.startsWith('transfer') ? '⇄' : cat?.icon ? <span className="text-lg leading-none">{cat.icon}</span> : label.slice(0, 1)}
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{t.note || label}</p>
