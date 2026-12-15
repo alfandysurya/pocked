@@ -79,7 +79,6 @@ export function goalLine(g: GoalProgress, b: Budget): string {
 export function GoalCard({ l, b, s, index = 0 }: { l: Ledger; b: Budget; s: PeriodSummary | null; index?: number }) {
   const g = progressOf(l, b, s)
   const color = g?.reached ? 'var(--lime)' : ringColor(b, l.budgets.indexOf(b))
-  const category = l.categories.find((c) => c.id === b.category_id)?.name
   return (
     <Link to={`/budgets/${b.id}`} className="block rounded-card focus-visible:outline-offset-4">
       <Card className="pk-lift flex flex-col gap-3 hover:border-text/30">
@@ -88,7 +87,7 @@ export function GoalCard({ l, b, s, index = 0 }: { l: Ledger; b: Budget; s: Peri
             <BudgetIcon icon={b.icon} color={b.color} name={b.name} index={l.budgets.indexOf(b)} />
             <div className="min-w-0">
               <p className="truncate text-lg font-semibold">{b.name}</p>
-              <p className="text-xs text-muted">{category ?? 'Savings goal'}{b.goal_date ? ` · by ${formatDate(b.goal_date)}` : ''}</p>
+              <p className="text-xs text-muted">Goal{b.goal_date ? ` · by ${formatDate(b.goal_date)}` : ''}</p>
             </div>
           </div>
           <SharedBadge l={l} budgetId={b.id} />
