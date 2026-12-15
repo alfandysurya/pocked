@@ -8,7 +8,7 @@ import { formatRange } from '../../domain/dates'
 import { achievedPct, type PeriodSummary } from '../../domain/summary'
 import { membersOf, nameOf, type Ledger } from '../../data/hooks'
 import type { Budget, Category, Transaction } from '../../data/types'
-import { BudgetIcon, colorCss } from '../../ui/palette'
+import { BudgetIcon, colorCss, colorKey } from '../../ui/palette'
 
 export function PeriodChip({ start, end, note }: { start: string; end: string; note?: string }) {
   return (
@@ -109,9 +109,16 @@ export function Breakdown({ s }: { s: PeriodSummary }) {
 
 /** A category's colour; uncoloured ones rotate through the palette by their place in the list. */
 export function categoryColor(l: Ledger, c: Category): string {
-  const list = l.categories.filter((x) => x.owner_id === c.owner_id && x.type === c.type)
-  return colorCss(c.color, list.indexOf(c))
+  return colorCss(c.color, categoryIndex(l, c))
 }
+
+/** The palette key a category shows: its own, or the one its place in the list gives it. */
+export function categoryColorKey(l: Ledger, c: Category): string {
+  return colorKey(c.color, categoryIndex(l, c))
+}
+
+const categoryIndex = (l: Ledger, c: Category) =>
+  l.categories.filter((x) => x.owner_id === c.owner_id && x.type === c.type).findIndex((x) => x.id === c.id)
 
 const dayFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 export const formatDay = (d: string) => dayFmt.format(new Date(d + 'T00:00:00Z'))

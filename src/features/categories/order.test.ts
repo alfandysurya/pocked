@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activeNamed, archivedNamed, moveInList } from './order'
+import { activeNamed, archivedNamed, moveInList, reorderList } from './order'
 
 const list = [{ id: 'a', sort: 0 }, { id: 'b', sort: 1 }, { id: 'c', sort: 2 }]
 
@@ -24,5 +24,19 @@ describe('names', () => {
     expect(archivedNamed(cats, ' gym')?.name).toBe('Gym ')
     expect(archivedNamed(cats, 'food')).toBeUndefined()
     expect(activeNamed(cats, 'FOOD')?.name).toBe('Food')
+  })
+})
+
+describe('reorderList', () => {
+  const list = [{ id: 'a', sort: 0 }, { id: 'b', sort: 1 }, { id: 'c', sort: 2 }, { id: 'd', sort: 3 }]
+  it('drags a row down past several others', () => {
+    expect(reorderList(list, 0, 2)).toEqual([{ id: 'b', sort: 0 }, { id: 'c', sort: 1 }, { id: 'a', sort: 2 }])
+  })
+  it('drags a row up to the top', () => {
+    expect(reorderList(list, 3, 0)).toEqual([{ id: 'd', sort: 0 }, { id: 'a', sort: 1 }, { id: 'b', sort: 2 }, { id: 'c', sort: 3 }])
+  })
+  it('changes nothing for a drop in place or out of range', () => {
+    expect(reorderList(list, 1, 1)).toEqual([])
+    expect(reorderList(list, 1, 9)).toEqual([])
   })
 })

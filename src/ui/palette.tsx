@@ -16,8 +16,15 @@ export const COLORS = [
 export type ColorKey = (typeof COLORS)[number]['key']
 
 /** CSS colour for a stored key; without one, colours rotate through the palette by position. */
+const colorOf = (key: string | null | undefined, index: number) =>
+  COLORS.find((c) => c.key === key) ?? COLORS[((index % COLORS.length) + COLORS.length) % COLORS.length]
+
 export function colorCss(key: string | null | undefined, index = 0): string {
-  return (COLORS.find((c) => c.key === key) ?? COLORS[((index % COLORS.length) + COLORS.length) % COLORS.length]).css
+  return colorOf(key, index).css
+}
+
+export function colorKey(key: string | null | undefined, index = 0): string {
+  return colorOf(key, index).key
 }
 
 export const BUDGET_ICONS = ['🛒', '🍜', '🏠', '💡', '🚗', '🎓', '💊', '👶', '🐾', '🎁', '✈️', '🎉', '📱', '☕', '🐷', '💰'] as const
