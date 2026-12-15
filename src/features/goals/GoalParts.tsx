@@ -97,7 +97,8 @@ export function GoalCard({ l, b, s, index = 0 }: { l: Ledger; b: Budget; s: Peri
             <div className="min-w-0 flex-1">
               <p className="amount"><AnimatedAmount value={g.saved} className="text-xl font-semibold" /></p>
               <p className="amount text-sm text-muted">of {formatIdr(g.target)}</p>
-              <p className={`mt-1 text-xs ${g.reached ? 'font-semibold text-lime-strong' : 'text-muted'}`}>{goalLine(g, b)}</p>
+              {g.reached ? <p className="mt-1 text-xs font-semibold text-lime-strong">Reached 🎉</p>
+                : g.perPeriod ? <p className="amount mt-1 text-xs text-muted">+{formatIdr(g.perPeriod)} / period</p> : null}
             </div>
             <ProgressRing pct={g.pct} size={72} stroke={8} color={color} index={index} label="text-sm" />
           </div>
