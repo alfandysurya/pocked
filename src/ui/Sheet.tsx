@@ -8,8 +8,13 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
-    const html = document.documentElement; const prev = html.style.overflow; html.style.overflow = 'hidden'
-    return () => { window.removeEventListener('keydown', onKey); html.style.overflow = prev }
+    // Lock the page under the sheet. iOS Safari ignores overflow:hidden for touch scrolling, and a page that
+    // scrolls behind a fixed sheet lets Safari move its toolbar and shift the sheet off the bottom, so pin the body.
+    const body = document.body
+    const y = window.scrollY
+    const prev = body.style.cssText
+    Object.assign(body.style, { position: 'fixed', top: `-${y}px`, left: '0', right: '0', width: '100%', overflow: 'hidden' })
+    return () => { window.removeEventListener('keydown', onKey); body.style.cssText = prev; window.scrollTo(0, y) }
   }, [onClose])
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">

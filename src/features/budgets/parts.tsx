@@ -8,7 +8,7 @@ import { formatRange } from '../../domain/dates'
 import { achievedPct, type PeriodSummary } from '../../domain/summary'
 import { membersOf, nameOf, type Ledger } from '../../data/hooks'
 import type { Budget, Category, Transaction } from '../../data/types'
-import { BudgetIcon, colorCss, colorKey } from '../../ui/palette'
+import { BudgetIcon, colorCss, colorKey, textOn } from '../../ui/palette'
 
 export function PeriodChip({ start, end, note }: { start: string; end: string; note?: string }) {
   return (
@@ -137,14 +137,14 @@ export function TxItem({ l, t, showBudget = true }: { l: Ledger; t: Transaction;
   const body = (
     <div className="flex items-center gap-3 py-3">
       <span aria-hidden className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-semibold ${cat ? '' : plus ? 'bg-lime/40' : 'bg-track'}`}
-        style={cat ? { background: categoryColor(l, cat) } : undefined}>
+        style={cat ? { background: categoryColor(l, cat), color: textOn(cat.color) ?? 'var(--color-ink)' } : undefined}>
         {t.type.startsWith('transfer') ? '⇄' : cat?.icon ? <span className="text-lg leading-none">{cat.icon}</span> : label.slice(0, 1)}
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{t.note || label}</p>
         <p className="truncate text-xs text-muted">{t.note ? `${label} · ` : ''}{meta}</p>
       </div>
-      <p className={`amount shrink-0 font-semibold ${plus ? 'text-lime-strong' : ''}`}>{plus ? '+' : '−'}{formatIdr(t.amount)}</p>
+      <p className={`amount shrink-0 font-semibold ${plus ? 'text-lime-strong' : 'text-danger-strong'}`}>{plus ? '+' : '−'}{formatIdr(t.amount)}</p>
     </div>
   )
   return <Link to={`/tx/${t.id}`} className="block rounded-input hover:bg-canvas">{body}</Link>

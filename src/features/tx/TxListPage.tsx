@@ -65,7 +65,7 @@ export default function TxListPage() {
               <button type="button" aria-label="Next period" disabled={offset >= 0} onClick={() => setOffset(offset + 1)} className="grid h-10 w-10 place-items-center rounded-full hover:bg-track disabled:opacity-30">›</button>
             </div>
             <div className="grid grid-cols-2 gap-3 text-sm">
-              <div><p className="text-muted">Spent</p><p className="amount font-medium">{formatIdr(view.spent)}</p></div>
+              <div><p className="text-muted">Spent</p><p className="amount font-medium text-danger-strong">{formatIdr(view.spent)}</p></div>
               <div><p className="text-muted">Top-ups</p><p className="amount font-medium text-lime-strong">{formatIdr(view.topups)}</p></div>
             </div>
             <Segmented label="Type" value={type} onChange={setType} options={[{ value: 'all', label: 'All' }, { value: 'expense', label: 'Expenses' }, { value: 'topup', label: 'Top-ups' }]} />
