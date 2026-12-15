@@ -6,7 +6,6 @@ import HomePage from './features/home/HomePage'
 import TxFormPage from './features/tx/TxFormPage'
 import BudgetDetailPage from './features/budgets/BudgetDetailPage'
 import { Toaster } from './ui/Toast'
-import { GlowDefs } from './ui/GlowDefs'
 
 // The tab pages' code, so it can be fetched and compiled while the app is idle instead of on the first tap.
 const load = {
@@ -64,7 +63,6 @@ export function App() {
         </Suspense>
       </BrowserRouter>
       <Toaster />
-      <GlowDefs />
     </AuthGate>
   )
 }

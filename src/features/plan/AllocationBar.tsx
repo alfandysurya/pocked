@@ -15,13 +15,6 @@ export function AllocationBar({ a }: { a: Allocation }) {
   return (
     <div className="flex flex-col gap-3">
       <div role="img" aria-label={summary} className="relative">
-        <div aria-hidden className="absolute inset-0 flex">
-          {a.segments.map((s, i) => (
-            <div key={s.id} className="pk-spring-width h-full" style={{ width: `${s.pct}%` }}>
-              <div className="pk-grow-x pk-bar-glow rounded-full" style={{ background: colorCss(s.color, i), ['--i' as string]: i }} />
-            </div>
-          ))}
-        </div>
         <div className="pk-frost relative flex h-5 w-full overflow-hidden rounded-full">
           {a.segments.map((s, i) => (
             <div key={s.id} className="pk-spring-width h-full border-r-2 border-surface last:border-r-0" style={{ width: `${s.pct}%` }}>

@@ -192,13 +192,11 @@ export function BudgetBars({ rows }: { rows: { key: string; label: string; sub?:
               {avail > 0 ? <div className="pk-frost pk-grow-x absolute inset-y-0 left-0 rounded-full" style={{ width: `${(avail / max) * 100}%`, ['--i' as string]: i }} /> : null}
               {within > 0 ? (
                 <div className="absolute inset-y-0 left-0" style={{ width: `${(within / max) * 100}%` }}>
-                  <div aria-hidden className="pk-grow-x pk-bar-glow rounded-full bg-lime" style={{ ['--i' as string]: i + 1 }} />
                   <div className="pk-grow-x hatch relative h-full rounded-full" style={{ ['--i' as string]: i + 1 }} />
                 </div>
               ) : null}
               {over > 0 ? (
                 <div className="absolute inset-y-0" style={{ left: `calc(${(avail / max) * 100}% + ${avail ? 2 : 0}px)`, width: `calc(${(over / max) * 100}% - ${avail ? 2 : 0}px)` }}>
-                  <div aria-hidden className="pk-grow-x pk-bar-glow rounded-r-full bg-danger" style={{ ['--i' as string]: i + 3 }} />
                   <div className="pk-grow-x relative h-full rounded-r-full bg-danger" style={{ ['--i' as string]: i + 3 }} />
                 </div>
               ) : null}
