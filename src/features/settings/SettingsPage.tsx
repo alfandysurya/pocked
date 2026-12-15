@@ -18,7 +18,7 @@ export default function SettingsPage() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Settings</h1>
-      {supabaseConfigured ? <><ProfileCard /><Lists /><WidgetCard /><ClaudeCard /><Account /></> : (<>
+      {supabaseConfigured ? <><ProfileCard /><Lists /><Account /><Advanced /></> : (<>
         <Appearance />
         <Card>
           <p className="font-medium">Not connected</p>
@@ -60,6 +60,22 @@ function BuildInfo() {
       <button type="button" onClick={check} disabled={state === 'checking' || state === 'updating'} aria-live="polite"
         className="min-h-10 rounded-full border border-border bg-surface px-4 text-sm font-semibold hover:bg-track disabled:text-muted">{label}</button>
     </div>
+  )
+}
+
+/** Rarely needed settings, folded away: the Home Screen widget and the Claude connector. */
+function Advanced() {
+  const [open, setOpen] = useState(false)
+  return (
+    <section className="flex flex-col gap-4">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
+        className="flex min-h-12 items-center justify-between rounded-card border border-border bg-surface px-5 font-semibold">
+        Advanced
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden
+          className={`text-muted transition-transform ${open ? 'rotate-180' : ''}`}><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+      {open ? <><WidgetCard /><ClaudeCard /></> : null}
+    </section>
   )
 }
 
