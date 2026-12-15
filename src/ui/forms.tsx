@@ -58,7 +58,7 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
 
 /** Chips to pick one item from a list; an option may carry an icon or a colour dot (CSS colour). Past 8 options a
  *  search box filters them by name (the chosen one always stays). */
-export function ChipPicker<T extends string>({ label, value, options, onChange }: { label: string; value: T | null; options: { value: T; label: string; color?: string; icon?: string | null }[]; onChange: (v: T) => void }) {
+export function ChipPicker<T extends string>({ label, value, options, onChange, after }: { label: string; value: T | null; options: { value: T; label: string; color?: string; icon?: string | null }[]; onChange: (v: T) => void; after?: ReactNode }) {
   const [q, setQ] = useState('')
   const term = q.trim().toLowerCase()
   const shown = term ? options.filter((o) => o.value === value || o.label.toLowerCase().includes(term)) : options
@@ -77,6 +77,7 @@ export function ChipPicker<T extends string>({ label, value, options, onChange }
           {o.label}
         </button>
       ))}
+      {after}
       {term && shown.length === (value ? 1 : 0) ? <p className="text-sm text-muted">No {label.toLowerCase()} matches “{q.trim()}”.</p> : null}
     </div>
     </div>

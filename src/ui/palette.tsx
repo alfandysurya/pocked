@@ -154,7 +154,7 @@ function WheelSheet({ value, onPick, onClose }: { value: string | null; onPick: 
 
 /** Icon choice for a budget or category: None, the current icon and icons that suit the name, plus "More icons",
  *  which opens a searchable catalogue grouped by theme with a name under each icon. */
-export function IconPicker({ label, value, onChange, name = '' }: { label: string; value: string | null; onChange: (v: string | null) => void; name?: string }) {
+export function IconPicker({ label, value, onChange, name = '', none = true }: { label: string; value: string | null; onChange: (v: string | null) => void; name?: string; none?: boolean }) {
   const [open, setOpen] = useState(false)
   const suggested = suggestIcons(name, 6).map((e) => e.icon)
   const quick = [...new Set([...(value ? [value] : []), ...suggested, ...BUDGET_ICONS])].slice(0, 10)
@@ -162,10 +162,12 @@ export function IconPicker({ label, value, onChange, name = '' }: { label: strin
   return (
     <div className="flex flex-col gap-2">
       <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
-        <button type="button" role="radio" aria-checked={value === null} onClick={() => onChange(null)}
-          className={`grid h-11 min-w-11 place-items-center rounded-full border px-3 text-xs font-medium ${value === null ? 'border-text bg-text text-on-text' : 'border-border bg-surface'}`}>
-          None
-        </button>
+        {none ? (
+          <button type="button" role="radio" aria-checked={value === null} onClick={() => onChange(null)}
+            className={`grid h-11 min-w-11 place-items-center rounded-full border px-3 text-xs font-medium ${value === null ? 'border-text bg-text text-on-text' : 'border-border bg-surface'}`}>
+            None
+          </button>
+        ) : null}
         {quick.map((i) => (
           <button key={i} type="button" role="radio" aria-checked={value === i} aria-label={iconName(i)} title={iconName(i)} onClick={() => onChange(i)} className={chip(value === i)}>
             {i}
