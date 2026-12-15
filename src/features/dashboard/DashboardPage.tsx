@@ -160,9 +160,10 @@ function InfoLabel({ label, info, children }: { label: string; info: string; chi
         </svg>
       </button>
       {at ? createPortal(
-        <div id={id} role="tooltip" className="pk-pop fixed z-50 w-[min(17rem,calc(100vw-1.5rem))] rounded-2xl border border-border bg-surface px-4 py-3 shadow-[0_12px_32px_rgb(0_0_0/0.22)]"
+        <div id={id} role="tooltip" className="pk-tip fixed z-50 w-[min(17rem,calc(100vw-1.5rem))] rounded-2xl border border-white/15 px-4 py-3"
           style={{ left: at.left, ...(at.above ? { bottom: at.y } : { top: at.y }), transformOrigin: `${at.arrow}px ${at.above ? '100%' : '0'}` }}>
-          <span aria-hidden className={`absolute h-3 w-3 rotate-45 bg-surface ${at.above ? '-bottom-[7px] rounded-br-[3px] border-r border-b' : '-top-[7px] rounded-tl-[3px] border-t border-l'} border-border`} style={{ left: at.arrow - 6 }} />
+          <span aria-hidden className={`pk-tip-arrow absolute h-3 w-3 rotate-45 ${at.above ? '-bottom-[7px] rounded-br-[3px] border-r border-b' : '-top-[7px] rounded-tl-[3px] border-t border-l'} border-white/15`}
+            style={{ left: at.arrow - 6, clipPath: at.above ? 'polygon(100% 0, 100% 100%, 0 100%)' : 'polygon(0 0, 100% 0, 0 100%)' }} />
           <p className="text-sm font-semibold text-text">{label}</p>
           <p className="mt-0.5 text-[13px] leading-snug text-muted">{info}</p>
         </div>,
