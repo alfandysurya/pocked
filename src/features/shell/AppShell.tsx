@@ -54,7 +54,7 @@ export function AppShell() {
         {top ? <FoldButton top={top} label={foldLabel} /> : null}
       </div>
 
-      <main className="mx-auto w-full max-w-5xl px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-28 lg:px-8 lg:pt-8 lg:pb-10">
+      <main className="mx-auto w-full max-w-5xl px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[calc(10.5rem+env(safe-area-inset-bottom))] lg:px-8 lg:pt-8 lg:pb-10">
         <div key={pathname} className="pk-page"><Outlet /></div>
       </main>
 
@@ -149,7 +149,7 @@ function AddMenu({ compact }: { compact: boolean }) {
       ) : null}
       <button ref={button} type="button" onClick={() => (open ? close() : setState('open'))} aria-expanded={open} aria-controls={menuId} aria-label={open ? 'Close add menu' : 'Add'}
         data-compact={compact}
-        className={`pk-press fixed z-40 grid h-14 w-14 place-items-center rounded-full bg-lime text-ink shadow-lg transition-[bottom] duration-300 ease-[var(--ease-spring)] lg:hidden ${pos}`}>
+        className={`pk-press fixed z-40 grid h-14 w-14 place-items-center rounded-full bg-lime text-ink shadow-lg transition-[bottom,transform,opacity] duration-300 ease-[var(--ease-spring)] lg:hidden ${pos} ${compact && !open ? 'pointer-events-none translate-y-6 scale-75 opacity-0' : ''}`}>
         <span className={`grid place-items-center transition-transform duration-300 ease-[var(--ease-spring)] ${open ? 'rotate-45' : ''}`}>{icon(<path d="M12 5v14M5 12h14" />)}</span>
       </button>
     </>
