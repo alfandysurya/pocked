@@ -97,10 +97,11 @@ const ADD_ITEMS: { to: string; label: string; hint: string; icon: ReactNode; ton
 function useAddItems() {
   const l = useLedger()
   const goals = l ? l.budgets.filter((b) => isGoal(b) && !b.archived_at && can(l, b.id, 'add_topup')) : []
-  if (!goals.length) return ADD_ITEMS
-  const to = goals.length === 1 ? `/tx/new?type=topup&budget=${goals[0].id}` : '/tx/new?type=topup&goals=1'
+  // With no goal yet, the same yellow item starts one, so goals can be found from the + menu.
+  const to = !goals.length ? '/budgets/new?kind=goal'
+    : goals.length === 1 ? `/tx/new?type=topup&budget=${goals[0].id}` : '/tx/new?type=topup&goals=1'
   const save = {
-    to, label: 'Save', hint: 'Put money into a goal',
+    to, label: goals.length ? 'Save' : 'New goal', hint: goals.length ? 'Put money into a goal' : 'Save up for something',
     icon: icon(<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4" /><path d="M12 12h.01" /></>),
     tone: 'bg-yellow/25 hover:bg-yellow/40', dot: 'bg-yellow text-ink',
   }
