@@ -8,15 +8,32 @@ import BudgetDetailPage from './features/budgets/BudgetDetailPage'
 import { Toaster } from './ui/Toast'
 import { GlowDefs } from './ui/GlowDefs'
 
-const SettingsPage = lazy(() => import('./features/settings/SettingsPage'))
+// The tab pages' code, so it can be fetched and compiled while the app is idle instead of on the first tap.
+const load = {
+  settings: () => import('./features/settings/SettingsPage'),
+  txList: () => import('./features/tx/TxListPage'),
+  budgetForm: () => import('./features/budgets/BudgetFormPage'),
+  dashboard: () => import('./features/dashboard/DashboardPage'),
+  plan: () => import('./features/plan/PlanPage'),
+}
+function prefetchPages() {
+  const idle = (cb: () => void) => ('requestIdleCallback' in window ? window.requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 1500))
+  // One page per idle slot, the heavy dashboard last.
+  const queue = [load.txList, load.plan, load.settings, load.budgetForm, load.dashboard]
+  const next = () => { const f = queue.shift(); if (f) void f().catch(() => undefined).finally(() => idle(next)) }
+  idle(next)
+}
+if (typeof window !== 'undefined' && import.meta.env.PROD) window.addEventListener('load', prefetchPages, { once: true })
+
+const SettingsPage = lazy(load.settings)
 const CategoriesPage = lazy(() => import('./features/categories/CategoriesPage'))
-const TxListPage = lazy(() => import('./features/tx/TxListPage'))
-const BudgetFormPage = lazy(() => import('./features/budgets/BudgetFormPage'))
+const TxListPage = lazy(load.txList)
+const BudgetFormPage = lazy(load.budgetForm)
 const MembersPage = lazy(() => import('./features/members/MembersPage'))
 const ArchiveBudgetPage = lazy(() => import('./features/budgets/ArchivePages').then((m) => ({ default: m.ArchiveBudgetPage })))
 const ConflictsPage = lazy(() => import('./features/sync/ConflictsPage'))
-const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'))
-const PlanPage = lazy(() => import('./features/plan/PlanPage'))
+const DashboardPage = lazy(load.dashboard)
+const PlanPage = lazy(load.plan)
 const ArchivedBudgetsPage = lazy(() => import('./features/budgets/ArchivePages').then((m) => ({ default: m.ArchivedBudgetsPage })))
 
 export function App() {

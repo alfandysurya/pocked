@@ -54,6 +54,9 @@ body {
 @keyframes pk-grow-x { from { transform: scaleX(0); filter: blur(6px); } 60% { filter: blur(0); } to { transform: scaleX(1); filter: blur(0); } }
 @keyframes pk-grow-y { from { transform: scaleY(0); filter: blur(6px); } 60% { filter: blur(0); } to { transform: scaleY(1); filter: blur(0); } }
 @keyframes pk-rise { from { opacity: 0; transform: translateY(10px) scale(0.985); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+/* Screens and cards: opacity and a short slide only. Animating blur on whole screens and every card made each frame
+   repaint large blurred layers (slow on phones, worst under the frosted tab bar). */
+@keyframes pk-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes pk-fade { from { opacity: 0; } to { opacity: 1; } }
 
 /* A bar that grows from its start with a spring, staggered by --i */
@@ -71,12 +74,29 @@ body {
 .pk-tabbar { border-radius: 24px; transition: left 300ms var(--ease-out-soft), right 300ms var(--ease-out-soft), max-width 300ms var(--ease-out-soft); }
 .pk-tabbar > .pk-glass { border-radius: 24px; clip-path: inset(0 round 24px); }
 .pk-glass { border-radius: var(--pk-bar-r); clip-path: inset(0 round var(--pk-bar-r)); }
-.pk-glass { background: color-mix(in srgb, var(--color-surface) 78%, transparent); backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6); transform: translateZ(0); }
+.pk-glass { background: color-mix(in srgb, var(--color-surface) 78%, transparent); backdrop-filter: blur(18px) saturate(1.6); transform: translateZ(0); }
 @keyframes pk-pop { from { opacity: 0; transform: translateY(8px) scale(0.92); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
 .pk-pop { transform-origin: bottom right; animation: pk-pop 260ms var(--ease-spring) both; }
+.pk-pop[data-state='closing'] { animation: pk-pop-out 200ms var(--ease-out-soft) both; }
+.pk-pop[data-state='closing'] > * { animation: none; }
+@keyframes pk-pop-out { from { opacity: 1; transform: none; filter: none; } to { opacity: 0; transform: translateY(6px) scale(0.94); filter: blur(4px); } }
+/* The veil behind the + menu: the screen blurs in when it opens and unblurs when it closes. The blur radius is a
+   registered custom property, so the animation runs on it (the CSS minifier mangles backdrop-filter inside keyframes). Only the unprefixed backdrop-filter is written:
+   the build adds -webkit- for Safari, and writing both made it drop the unprefixed one Chrome needs. */
+@property --pk-veil-blur { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --pk-veil-tint { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+.pk-veil {
+  background-color: color-mix(in srgb, var(--canvas) var(--pk-veil-tint), transparent);
+  backdrop-filter: blur(var(--pk-veil-blur)) saturate(1.2);
+  animation: pk-veil-in 280ms var(--ease-out-soft) both;
+}
+.pk-veil[data-state='closing'] { animation: pk-veil-out 240ms var(--ease-out-soft) both; }
+@keyframes pk-veil-in { from { --pk-veil-blur: 0px; --pk-veil-tint: 0%; } to { --pk-veil-blur: 16px; --pk-veil-tint: 45%; } }
+@keyframes pk-veil-out { from { --pk-veil-blur: 16px; --pk-veil-tint: 45%; } to { --pk-veil-blur: 0px; --pk-veil-tint: 0%; } }
+
 .pk-pop > * { animation: pk-rise 300ms var(--ease-out-soft) both; }
 .pk-pop > :nth-child(2) { animation-delay: 40ms; } .pk-pop > :nth-child(3) { animation-delay: 80ms; }
-.pk-frost { background: color-mix(in srgb, var(--track) 75%, transparent); backdrop-filter: blur(12px) saturate(1.4); -webkit-backdrop-filter: blur(12px) saturate(1.4); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.06); }
+.pk-frost { background: color-mix(in srgb, var(--track) 75%, transparent); backdrop-filter: blur(12px) saturate(1.4); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.06); }
 
 /* Recharts bars: grow with the spring, glow with an SVG Gaussian blur (#pk-glow) */
 .pk-hbars .recharts-bar-rectangle path { transform-box: fill-box; transform-origin: left center; animation: pk-svg-grow-x var(--spring-dur) var(--ease-spring) both; animation-delay: calc(var(--i, 0) * 55ms + 80ms); filter: url(#pk-glow); }
@@ -123,21 +143,21 @@ body {
 .pk-hbars .recharts-bar-rectangle:nth-child(40) path, .pk-vbars .recharts-bar-rectangle:nth-child(40) path { --i: 39; }
 
 /* Screens and cards rise in, blurred to sharp */
-.pk-page { animation: pk-rise 420ms var(--ease-out-soft) both; }
-.pk-stagger > * { animation: pk-rise 520ms var(--ease-out-soft) both; }
+.pk-page { animation: pk-fade 180ms ease-out both; }
+.pk-stagger > * { animation: pk-enter 320ms var(--ease-out-soft) both; }
 .pk-stagger > *:nth-child(1) { animation-delay: 0ms; }
-.pk-stagger > *:nth-child(2) { animation-delay: 45ms; }
-.pk-stagger > *:nth-child(3) { animation-delay: 90ms; }
-.pk-stagger > *:nth-child(4) { animation-delay: 135ms; }
-.pk-stagger > *:nth-child(5) { animation-delay: 180ms; }
-.pk-stagger > *:nth-child(6) { animation-delay: 225ms; }
-.pk-stagger > *:nth-child(7) { animation-delay: 270ms; }
-.pk-stagger > *:nth-child(8) { animation-delay: 315ms; }
-.pk-stagger > *:nth-child(9) { animation-delay: 360ms; }
-.pk-stagger > *:nth-child(10) { animation-delay: 405ms; }
-.pk-stagger > *:nth-child(11) { animation-delay: 450ms; }
-.pk-stagger > *:nth-child(12) { animation-delay: 495ms; }
-.pk-stagger > *:nth-child(n+13) { animation-delay: 540ms; }
+.pk-stagger > *:nth-child(2) { animation-delay: 25ms; }
+.pk-stagger > *:nth-child(3) { animation-delay: 50ms; }
+.pk-stagger > *:nth-child(4) { animation-delay: 75ms; }
+.pk-stagger > *:nth-child(5) { animation-delay: 100ms; }
+.pk-stagger > *:nth-child(6) { animation-delay: 125ms; }
+.pk-stagger > *:nth-child(7) { animation-delay: 150ms; }
+.pk-stagger > *:nth-child(8) { animation-delay: 150ms; }
+.pk-stagger > *:nth-child(9) { animation-delay: 150ms; }
+.pk-stagger > *:nth-child(10) { animation-delay: 150ms; }
+.pk-stagger > *:nth-child(11) { animation-delay: 150ms; }
+.pk-stagger > *:nth-child(12) { animation-delay: 150ms; }
+.pk-stagger > *:nth-child(n+13) { animation-delay: 150ms; }
 
 /* Pressable things give a little */
 .pk-press { transition: transform 180ms var(--ease-out-soft), box-shadow 180ms ease; }

@@ -1,7 +1,7 @@
 // Dashboard charts. Colours come from the design tokens: lime for spending, orange for top-ups,
 // the track grey for what is available, danger only for overspend (a status, never a series).
 // Every chart sits in a ChartCard whose "Show as table" toggle renders the same numbers as a table.
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Card } from '../../ui/Card'
 import { formatIdr } from '../../domain/money'
@@ -41,8 +41,9 @@ export function ChartCard({ title, subtitle, children, table, className = '' }: 
 }) {
   const [asTable, setAsTable] = useState(false)
   const id = useId()
+  const [ref, near] = useNearViewport<HTMLDivElement>()
   return (
-    <Card className={`flex min-w-0 flex-col gap-3 ${className}`} aria-labelledby={id}>
+    <Card ref={ref} className={`flex min-w-0 flex-col gap-3 ${className}`} aria-labelledby={id}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 id={id} className="text-lg font-medium">{title}</h2>
@@ -53,9 +54,24 @@ export function ChartCard({ title, subtitle, children, table, className = '' }: 
           {asTable ? 'Show as chart' : 'Show as table'}
         </button>
       </div>
-      {asTable ? <div className="overflow-x-auto">{table}</div> : children}
+      {/* Charts draw only once their card nears the screen: the dashboard opens fast, and each chart's bars
+          grow as you scroll to it. */}
+      {asTable ? <div className="overflow-x-auto">{table}</div> : near ? children : <div className="min-h-48" aria-hidden />}
     </Card>
   )
+}
+
+/** True once the element has come within 200 px of the viewport (and stays true). */
+function useNearViewport<T extends Element>(): [(el: T | null) => void, boolean] {
+  const [near, setNear] = useState(typeof IntersectionObserver === 'undefined')
+  const [el, setEl] = useState<T | null>(null)
+  useEffect(() => {
+    if (near || !el) return
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) setNear(true) }, { rootMargin: '200px 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [el, near])
+  return [setEl, near]
 }
 
 /** Plain table for the "Show as table" views; numeric columns right-aligned with tabular figures. */

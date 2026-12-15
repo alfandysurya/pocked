@@ -91,23 +91,32 @@ const ADD_ITEMS: { to: string; label: string; hint: string; icon: ReactNode }[] 
 
 /** The floating + button: opens a small menu to add an expense, a top-up or a budget. */
 function AddMenu({ compact }: { compact: boolean }) {
-  const [open, setOpen] = useState(false)
+  // 'closing' keeps the menu and veil on screen while they animate out (the background unblurs).
+  const [state, setState] = useState<'closed' | 'open' | 'closing'>('closed')
+  const open = state === 'open'
+  const close = () => setState((s) => (s === 'open' ? 'closing' : s))
   const { pathname, search } = useLocation()
   const [at, setAt] = useState(pathname + search)
-  if (at !== pathname + search) { setAt(pathname + search); if (open) setOpen(false) }
+  if (at !== pathname + search) { setAt(pathname + search); if (state !== 'closed') setState('closed') }
   const button = useRef<HTMLButtonElement>(null)
   useEffect(() => {
+    if (state !== 'closing') return
+    const t = setTimeout(() => setState('closed'), 240)
+    return () => clearTimeout(t)
+  }, [state])
+  useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); button.current?.focus() } }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { close(); button.current?.focus() } }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
   const pos = 'right-5 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5rem)] data-[compact=true]:bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+3.75rem)] lg:right-8 lg:bottom-8 lg:data-[compact=true]:bottom-8'
+  const shown = state !== 'closed'
   return (
     <>
-      {open ? <div aria-hidden className="fixed inset-0 z-30 bg-canvas/40 backdrop-blur-[2px]" onClick={() => setOpen(false)} /> : null}
-      {open ? (
-        <div id="add-menu" data-compact={compact} className={`pk-pop fixed z-40 flex w-64 flex-col gap-1 rounded-card border border-border bg-surface p-2 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.35)] ${pos} mb-16`}>
+      {shown ? <div aria-hidden data-state={state} className="pk-veil fixed inset-0 z-[35]" onClick={close} /> : null}
+      {shown ? (
+        <div id="add-menu" data-compact={compact} data-state={state} inert={!open} className={`pk-pop fixed z-40 flex w-64 flex-col gap-1 rounded-card border border-border bg-surface p-2 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.35)] ${pos} mb-16`}>
           {ADD_ITEMS.map((it) => (
             <Link key={it.to} to={it.to} className="flex min-h-14 items-center gap-3 rounded-input px-3 py-2 hover:bg-track focus-visible:bg-track">
               <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-lime text-ink">{it.icon}</span>
@@ -116,7 +125,7 @@ function AddMenu({ compact }: { compact: boolean }) {
           ))}
         </div>
       ) : null}
-      <button ref={button} type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls="add-menu" aria-label={open ? 'Close add menu' : 'Add'}
+      <button ref={button} type="button" onClick={() => (open ? close() : setState('open'))} aria-expanded={open} aria-controls="add-menu" aria-label={open ? 'Close add menu' : 'Add'}
         data-compact={compact}
         className={`pk-press fixed z-40 grid h-14 w-14 place-items-center rounded-full bg-lime text-ink shadow-lg transition-[bottom] duration-300 ease-[var(--ease-spring)] ${pos}`}>
         <span className={`grid place-items-center transition-transform duration-300 ease-[var(--ease-spring)] ${open ? 'rotate-45' : ''}`}>{icon(<path d="M12 5v14M5 12h14" />)}</span>
