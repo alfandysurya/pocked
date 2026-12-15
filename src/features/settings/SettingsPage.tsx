@@ -11,12 +11,13 @@ import { useLedger } from '../../data/hooks'
 import { push, stamp } from '../../data/sync'
 import type { Profile } from '../../data/types'
 import { PaydayCard } from './PaydayCard'
+import { WidgetCard } from '../widget/WidgetCard'
 
 export default function SettingsPage() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Settings</h1>
-      {supabaseConfigured ? <><ProfileCard /><Lists /><Account /></> : (<>
+      {supabaseConfigured ? <><ProfileCard /><Lists /><WidgetCard /><Account /></> : (<>
         <Appearance />
         <Card>
           <p className="font-medium">Not connected</p>
