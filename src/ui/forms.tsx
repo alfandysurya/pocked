@@ -48,7 +48,7 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
     <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-1 rounded-full bg-track p-1">
       {options.map((o) => (
         <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)}
-          className={`min-h-10 rounded-full px-3 text-sm font-semibold ${value === o.value ? 'bg-text text-white' : 'text-muted'}`}>
+          className={`min-h-10 rounded-full px-3 text-sm font-semibold ${value === o.value ? 'bg-text text-on-text' : 'text-muted'}`}>
           {o.label}
         </button>
       ))}
@@ -62,7 +62,7 @@ export function ChipPicker<T extends string>({ label, value, options, onChange }
     <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
       {options.map((o) => (
         <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)}
-          className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium ${value === o.value ? 'border-text bg-text text-white' : 'border-border bg-surface'}`}>
+          className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium ${value === o.value ? 'border-text bg-text text-on-text' : 'border-border bg-surface'}`}>
           {o.color ? <span aria-hidden className="h-3 w-3 shrink-0 rounded-full border border-black/10" style={{ background: o.color }} /> : null}
           {o.label}
         </button>
@@ -111,7 +111,7 @@ export function PageHeader({ title, back = true, action }: { title: string; back
 
 export function PillLink({ to, children, variant = 'secondary' }: { to: string; children: ReactNode; variant?: 'primary' | 'secondary' }) {
   return (
-    <Link to={to} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold ${variant === 'primary' ? 'bg-text text-white' : 'border border-border bg-surface'}`}>
+    <Link to={to} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold ${variant === 'primary' ? 'bg-text text-on-text' : 'border border-border bg-surface'}`}>
       {children}
     </Link>
   )

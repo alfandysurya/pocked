@@ -31,15 +31,15 @@ export function Toaster() {
     <div role="status" aria-live="polite"
       className="pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-center gap-2 px-4 lg:bottom-8">
       {toasts.map((t) => (
-        <div key={t.id} className="pointer-events-auto flex w-full max-w-sm items-center justify-between gap-3 rounded-full bg-text py-2 pr-2 pl-5 text-sm text-white shadow-lg">
+        <div key={t.id} className="pointer-events-auto flex w-full max-w-sm items-center justify-between gap-3 rounded-full bg-text py-2 pr-2 pl-5 text-sm text-on-text shadow-lg">
           <span className="min-w-0">{t.message}</span>
           {t.action ? (
-            <button type="button" className="min-h-10 shrink-0 rounded-full bg-lime px-4 font-semibold text-text"
+            <button type="button" className="min-h-10 shrink-0 rounded-full bg-lime px-4 font-semibold text-ink"
               onClick={() => { dismissToast(t.id); void t.action?.run() }}>
               {t.action.label}
             </button>
           ) : (
-            <button type="button" aria-label="Dismiss" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/70 hover:text-white" onClick={() => dismissToast(t.id)}>×</button>
+            <button type="button" aria-label="Dismiss" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-on-text/70 hover:text-on-text" onClick={() => dismissToast(t.id)}>×</button>
           )}
         </div>
       ))}

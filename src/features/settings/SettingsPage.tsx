@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { signOut, supabaseConfigured, useAuthState } from '../../data/auth'
 import { Card } from '../../ui/Card'
 import { PillButton } from '../../ui/PillButton'
-import { ErrorText, Field, Select, TextInput, useAction } from '../../ui/forms'
+import { ErrorText, Field, Segmented, Select, TextInput, useAction } from '../../ui/forms'
+import { setThemeChoice, themePref, type ThemeChoice } from '../../app/theme'
 import { useLedger } from '../../data/hooks'
 import { push, stamp } from '../../data/sync'
 import type { Profile } from '../../data/types'
@@ -12,6 +13,7 @@ export default function SettingsPage() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Settings</h1>
+      <Appearance />
       {supabaseConfigured ? <><ProfileCard /><Lists /><Account /></> : (
         <Card>
           <p className="font-medium">Not connected</p>
@@ -20,6 +22,21 @@ export default function SettingsPage() {
       )}
       <p className="text-center text-xs text-muted">Build {__BUILD_ID__}</p>
     </div>
+  )
+}
+
+/** Light, dark, or follow the phone. Saved on this device. */
+function Appearance() {
+  const choice = themePref.use()
+  return (
+    <Card className="flex flex-col gap-3">
+      <div>
+        <h2 className="font-semibold">Appearance</h2>
+        <p className="text-sm text-muted">Saved on this device.</p>
+      </div>
+      <Segmented<ThemeChoice> label="Theme" value={choice} onChange={setThemeChoice}
+        options={[{ value: 'system', label: 'Automatic' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
+    </Card>
   )
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { localPref } from '../../app/localPref'
@@ -45,7 +45,7 @@ export function AppShell() {
         <nav aria-label="Main" className={`flex ${top ? 'flex-row gap-0.5' : 'flex-col gap-1'}`}>
           {TABS.map((t) => (
             <NavLink key={t.to} to={t.to} end={t.to === '/'} style={vt(`tab-${t.label}`)} title={top ? t.label : undefined}
-              className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-full font-medium ${top ? 'px-3' : 'px-4'} ${isActive ? 'bg-text text-white' : 'text-muted hover:bg-track hover:text-text'}`}>
+              className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-full font-medium ${top ? 'px-3' : 'px-4'} ${isActive ? 'bg-text text-on-text' : 'text-muted hover:bg-track hover:text-text'}`}>
               {t.icon}<span className={top ? 'sr-only xl:not-sr-only' : ''}>{t.label}</span>
             </NavLink>
           ))}
@@ -57,25 +57,21 @@ export function AppShell() {
         <div key={pathname} className="pk-page"><Outlet /></div>
       </main>
 
-      <Link to="/tx/new?type=expense" aria-label="Add expense"
-        data-compact={compact}
-        className="pk-press fixed right-5 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5rem)] z-30 grid h-14 w-14 place-items-center rounded-full bg-lime text-text shadow-lg transition-[bottom] duration-300 ease-[var(--ease-spring)] data-[compact=true]:bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+3.75rem)] lg:bottom-8 lg:right-8 lg:data-[compact=true]:bottom-8">
-        {icon(<path d="M12 5v14M5 12h14" />)}
-      </Link>
+      <AddMenu compact={compact} />
 
       {/* Phones: a floating frosted tab bar that shrinks to a pill while you scroll down, as in nihongo-dojo */}
       <nav aria-label="Main" data-compact={compact}
-        className="group fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto max-w-lg rounded-full shadow-[0_1px_2px_rgb(0_0_0/0.05),0_6px_16px_-6px_rgb(0_0_0/0.14)] transition-[left,right,max-width] duration-300 ease-[var(--ease-out-soft)] data-[compact=true]:inset-x-12 data-[compact=true]:max-w-sm lg:hidden">
-        {/* The glass sits on its own clipped layer: Safari otherwise drops the rounded clip of a backdrop blur while
-            the bar resizes (sharp corners) and paints the blur's square box under the shadow. */}
-        <span aria-hidden className="pk-glass pointer-events-none absolute inset-0 rounded-full border border-border/70" />
+        className="pk-tabbar group fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto max-w-lg shadow-[0_1px_2px_rgb(0_0_0/0.05),0_6px_16px_-6px_rgb(0_0_0/0.14)] data-[compact=true]:inset-x-12 data-[compact=true]:max-w-sm lg:hidden">
+        {/* The glass sits on its own clipped layer (see .pk-tabbar): keeps Safari's corners round while resizing
+            and stops it painting the blur's square box under the shadow. */}
+        <span aria-hidden className="pk-glass pointer-events-none absolute inset-0 border border-border/70" />
         <ul className="relative grid grid-cols-5">
           {TABS.map((t) => (
             <li key={t.to}>
               <NavLink to={t.to} end={t.to === '/'} aria-label={t.label}
                 className={({ isActive }) => `flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-all duration-300 group-data-[compact=true]:min-h-12 group-data-[compact=true]:gap-0 ${isActive ? 'text-text' : 'text-muted'}`}>
                 {({ isActive }) => (<>
-                  <span className={`grid h-8 w-12 place-items-center rounded-full transition-all duration-300 group-data-[compact=true]:w-10 ${isActive ? 'bg-lime' : ''}`}>{t.icon}</span>
+                  <span className={`grid h-8 w-12 place-items-center rounded-full transition-all duration-300 group-data-[compact=true]:w-10 ${isActive ? 'bg-lime text-ink' : ''}`}>{t.icon}</span>
                   <span aria-hidden className="max-h-4 overflow-hidden transition-all duration-300 group-data-[compact=true]:max-h-0 group-data-[compact=true]:opacity-0">{t.label}</span>
                 </>)}
               </NavLink>
@@ -84,6 +80,48 @@ export function AppShell() {
         </ul>
       </nav>
     </div>
+  )
+}
+
+const ADD_ITEMS: { to: string; label: string; hint: string; icon: ReactNode }[] = [
+  { to: '/tx/new?type=expense', label: 'Add expense', hint: 'Money spent from a budget', icon: icon(<><path d="M12 19V5M6 11l6-6 6 6" /></>) },
+  { to: '/tx/new?type=topup', label: 'Add top-up', hint: 'Extra money into a budget', icon: icon(<><path d="M12 5v14M6 13l6 6 6-6" /></>) },
+  { to: '/budgets/new', label: 'New budget', hint: 'A pocket for each payday', icon: icon(<><rect x="3" y="6" width="18" height="14" rx="3" /><path d="M3 10h18M12 13v4M10 15h4" /></>) },
+]
+
+/** The floating + button: opens a small menu to add an expense, a top-up or a budget. */
+function AddMenu({ compact }: { compact: boolean }) {
+  const [open, setOpen] = useState(false)
+  const { pathname, search } = useLocation()
+  const [at, setAt] = useState(pathname + search)
+  if (at !== pathname + search) { setAt(pathname + search); if (open) setOpen(false) }
+  const button = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); button.current?.focus() } }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+  const pos = 'right-5 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5rem)] data-[compact=true]:bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+3.75rem)] lg:right-8 lg:bottom-8 lg:data-[compact=true]:bottom-8'
+  return (
+    <>
+      {open ? <div aria-hidden className="fixed inset-0 z-30 bg-canvas/40 backdrop-blur-[2px]" onClick={() => setOpen(false)} /> : null}
+      {open ? (
+        <div id="add-menu" data-compact={compact} className={`pk-pop fixed z-40 flex w-64 flex-col gap-1 rounded-card border border-border bg-surface p-2 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.35)] ${pos} mb-16`}>
+          {ADD_ITEMS.map((it) => (
+            <Link key={it.to} to={it.to} className="flex min-h-14 items-center gap-3 rounded-input px-3 py-2 hover:bg-track focus-visible:bg-track">
+              <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-lime text-ink">{it.icon}</span>
+              <span className="flex flex-col"><span className="font-medium">{it.label}</span><span className="text-xs text-muted">{it.hint}</span></span>
+            </Link>
+          ))}
+        </div>
+      ) : null}
+      <button ref={button} type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls="add-menu" aria-label={open ? 'Close add menu' : 'Add'}
+        data-compact={compact}
+        className={`pk-press fixed z-40 grid h-14 w-14 place-items-center rounded-full bg-lime text-ink shadow-lg transition-[bottom] duration-300 ease-[var(--ease-spring)] ${pos}`}>
+        <span className={`grid place-items-center transition-transform duration-300 ease-[var(--ease-spring)] ${open ? 'rotate-45' : ''}`}>{icon(<path d="M12 5v14M5 12h14" />)}</span>
+      </button>
+    </>
   )
 }
 
