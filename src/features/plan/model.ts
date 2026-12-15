@@ -1,5 +1,5 @@
 // Builds the plan for one plan period from the ledger (FR-2.10). The maths is in domain/plan.ts.
-import { allocate, DEFAULT_PAYDAY, planLines, planPeriod, type Allocation, type PlanBudget, type PlanLine } from '../../domain/plan'
+import { allocate, DEFAULT_PAYDAY, planLines, planPeriod, planRule, type Allocation, type PlanBudget, type PlanLine } from '../../domain/plan'
 import { baseRule } from '../../domain/payday'
 import { nextPeriod, periodFor, prevPeriod, type Period, type Ymd } from '../../domain/period'
 import type { Ledger } from '../../data/hooks'
@@ -18,7 +18,7 @@ export function planFor(l: Ledger, date: Ymd, offset = 0): Plan {
   const payday = l.profiles.get(l.me ?? '')?.default_payday_day ?? DEFAULT_PAYDAY
   // Follow a budget of yours on the usual payday, so a payday moved for one month (Settings > Payday) moves the plan too.
   const own = l.budgets.find((b) => b.owner_id === l.me && !b.archived_at && baseRule(l.inputs.get(b.id)?.rules ?? [])?.paydayDay === payday)
-  const rules = own ? l.inputs.get(own.id)!.rules : [{ effectiveFrom: '2000-01-01', paydayDay: payday, toFriday: true }]
+  const rules = own ? l.inputs.get(own.id)!.rules : [planRule(payday)]
   let period = own ? periodFor(date, rules) : planPeriod(date, payday)
   for (let i = 0; i < offset; i++) period = nextPeriod(period, rules)
   for (let i = 0; i > offset; i--) period = prevPeriod(period, rules)

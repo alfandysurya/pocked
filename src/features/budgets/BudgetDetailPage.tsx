@@ -1,3 +1,4 @@
+import { ActionTiles, TILE_ICONS } from '../../ui/ActionTiles'
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Card } from '../../ui/Card'
@@ -41,13 +42,13 @@ export default function BudgetDetailPage() {
       ) : <p className="text-muted">Loading periods…</p>}
 
       {!b.archived_at ? (
-        <div className="flex flex-wrap gap-2">
-          {can(l, b.id, 'add_expense') ? <PillLink to={`/tx/new?type=expense&budget=${b.id}`} variant="primary">Add expense</PillLink> : null}
-          {can(l, b.id, 'add_topup') ? <PillLink to={`/tx/new?type=topup&budget=${b.id}`}>Add top-up</PillLink> : null}
-          {can(l, b.id, 'move_money') ? <PillLink to={`/tx/new?type=move&budget=${b.id}`}>Move money</PillLink> : null}
-          {can(l, b.id, 'settings') ? <PillLink to={`/budgets/${b.id}/edit`}>Edit</PillLink> : null}
-          <PillLink to={`/budgets/${b.id}/members`}>Members</PillLink>
-        </div>
+        <ActionTiles tiles={[
+          ...(can(l, b.id, 'add_expense') ? [{ to: `/tx/new?type=expense&budget=${b.id}`, label: 'Expense', icon: TILE_ICONS.expense, tone: 'primary' as const }] : []),
+          ...(can(l, b.id, 'add_topup') ? [{ to: `/tx/new?type=topup&budget=${b.id}`, label: 'Top-up', icon: TILE_ICONS.topup, tone: 'lime' as const }] : []),
+          ...(can(l, b.id, 'move_money') ? [{ to: `/tx/new?type=move&budget=${b.id}`, label: 'Move', icon: TILE_ICONS.move }] : []),
+          ...(can(l, b.id, 'settings') ? [{ to: `/budgets/${b.id}/edit`, label: 'Edit', icon: TILE_ICONS.edit }] : []),
+          { to: `/budgets/${b.id}/members`, label: 'Members', icon: TILE_ICONS.members },
+        ]} />
       ) : null}
 
       <Card>

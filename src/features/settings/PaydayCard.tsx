@@ -5,107 +5,166 @@ import { ErrorText, Field, Segmented, Select, TextInput, Toggle, useAction } fro
 import type { Ledger } from '../../data/hooks'
 import { rulesOf } from '../../data/sync'
 import { today } from '../../data/session'
-import type { Profile } from '../../data/types'
-import { applyPaydayChange, onceRange, type PaydayChange } from '../../domain/payday'
-import { periodFor, type PaydayRule } from '../../domain/period'
+import type { Budget, Profile } from '../../data/types'
+import { applyPaydayChange, baseRule, onceRange, type PaydayChange } from '../../domain/payday'
+import { periodFor, type PaydayRule, type Period } from '../../domain/period'
+import { formatRange, ordinal } from '../../domain/dates'
 import { DEFAULT_PAYDAY } from '../../domain/plan'
 import { changePaydays } from '../budgets/actions'
 
 const longDay = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 const fmt = (d: string) => longDay.format(new Date(d + 'T00:00:00Z'))
-const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`
 
-/** Settings > Payday: move the payday of every budget you own, from now on or for one month only. */
+type Mode = 'month' | 'payday'
+/** "By month" is stored as a payday on the 1st with no Friday shift: periods run 1st to last day. */
+const isMonth = (r: Pick<PaydayRule, 'paydayDay' | 'toFriday'> | undefined) => r?.paydayDay === 1 && !r.toFriday
+
+/** Settings > Budget period: by calendar month or payday to payday, for every budget you own. A payday that
+ *  moves for one month (salary early before a holiday) is a separate, smaller form below. */
 export function PaydayCard({ l, p }: { l: Ledger; p: Profile }) {
-  const usualDay = p.default_payday_day ?? DEFAULT_PAYDAY
   const owned = l.budgets.filter((b) => b.owner_id === p.user_id && !b.archived_at)
-  const sharedIn = l.budgets.some((b) => b.owner_id !== p.user_id && !b.archived_at)
   const rulesById = new Map(owned.map((b) => [b.id, rulesOf(l.paydays.filter((x) => x.budget_id === b.id))]))
-  const [kind, setKind] = useState<PaydayChange['kind']>('onward')
-  const [day, setDay] = useState(usualDay)
-  const [toFriday, setToFriday] = useState(true)
-  const usualRules: PaydayRule[] = [{ effectiveFrom: '2000-01-01', paydayDay: usualDay, toFriday: true }]
-  const range = onceRange(usualRules, today())
-  const [date, setDate] = useState(range.usual)
-  const [picked, setPicked] = useState<Set<string>>(() => new Set(owned.map((b) => b.id)))
+  const usualDay = p.default_payday_day ?? DEFAULT_PAYDAY
+  const ownBudget = owned.find((b) => baseRule(rulesById.get(b.id) ?? [])?.paydayDay === usualDay)
+  const current: PaydayRule = (ownBudget && baseRule(rulesById.get(ownBudget.id)!)) || { effectiveFrom: '2000-01-01', paydayDay: usualDay, toFriday: usualDay !== 1 }
+  const now = periodFor(today(), ownBudget ? rulesById.get(ownBudget.id)! : [current])
   const [saved, setSaved] = useState<string | null>(null)
-  const { busy, error, setError, run } = useAction()
+  const currentMode: Mode = isMonth(current) ? 'month' : 'payday'
+  const sharedIn = l.budgets.some((b) => b.owner_id !== p.user_id && !b.archived_at)
+  return (
+    <>
+      <PeriodForm key={`${current.paydayDay}|${current.toFriday}`} l={l} p={p} owned={owned} rulesById={rulesById} current={current} currentMode={currentMode} sharedIn={sharedIn} now={now} saved={saved} setSaved={setSaved} />
+      {currentMode === 'payday' && owned.length ? <OnceForm l={l} owned={owned} rulesById={rulesById} current={current} /> : null}
+    </>
+  )
+}
 
-  const change: PaydayChange = kind === 'onward' ? { kind, paydayDay: day, toFriday } : { kind, date }
-  const preview = (id: string) => {
-    const rules = rulesById.get(id)
-    if (!rules?.length) return null
-    const before = periodFor(today(), rules)
-    try {
-      const after = periodFor(today(), applyPaydayChange(rules, change, today()))
-      return { before: before.end, after: after.end }
-    } catch { return null }
-  }
-  const dateOk = kind === 'onward' || (date >= range.min && date <= range.max)
+type FormProps = { l: Ledger; owned: Budget[]; rulesById: Map<string, PaydayRule[]>; current: PaydayRule }
 
+function PeriodForm({ l, p, owned, rulesById, current, currentMode, sharedIn, now, saved, setSaved }: FormProps & {
+  p: Profile; currentMode: Mode; sharedIn: boolean; now: Period; saved: string | null; setSaved: (s: string | null) => void
+}) {
+  const [mode, setMode] = useState<Mode>(currentMode)
+  const [day, setDay] = useState(currentMode === 'month' ? DEFAULT_PAYDAY : current.paydayDay)
+  const [toFriday, setToFriday] = useState(currentMode === 'month' ? true : current.toFriday)
+  const change: PaydayChange = mode === 'month' ? { kind: 'onward', paydayDay: 1, toFriday: false } : { kind: 'onward', paydayDay: day, toFriday }
+  const unchanged = change.paydayDay === current.paydayDay && change.toFriday === current.toFriday
+  const { busy, error, run } = useAction()
+  const pick = usePicked(owned)
   const submit = (e: FormEvent) => {
     e.preventDefault()
     setSaved(null)
-    if (!dateOk) return setError(`Pick a date between ${fmt(range.min)} and ${fmt(range.max)}.`)
     void run(async () => {
-      await changePaydays(l, owned.filter((b) => picked.has(b.id)).map((b) => b.id), change, p)
-      setSaved(kind === 'onward' ? `Payday is now the ${ordinal(day)}.` : `Next payday moved to ${fmt(date)}.`)
+      await changePaydays(l, pick.ids(), change, p)
+      setSaved(mode === 'month' ? 'Periods now follow the calendar month.' : `Payday is now the ${ordinal(day)}.`)
     })
   }
-
   return (
     <Card>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <div>
-          <h2 className="font-semibold">Payday</h2>
-          <p className="text-sm text-muted">Usually the {ordinal(usualDay)}. Each period runs from one payday to the day before the next.</p>
+          <h2 className="font-semibold">Budget period</h2>
+          <p className="text-sm text-muted">
+            {currentMode === 'month' ? 'By month: the 1st to the last day.' : `By payday: the ${ordinal(current.paydayDay)} to the day before the next payday${current.toFriday ? ', a weekend payday moves to Friday' : ''}.`}
+            {' '}This period: <span className="font-medium text-text">{formatRange(now.start, now.end)}</span>.
+          </p>
         </div>
-        <Segmented label="Change payday" value={kind} onChange={(k) => { setKind(k); setSaved(null); setError(null) }}
-          options={[{ value: 'onward', label: 'From now on' }, { value: 'once', label: 'Just this month' }]} />
-        {kind === 'onward' ? (
+        <Segmented label="Budget period" value={mode} onChange={(m) => { setMode(m); setSaved(null) }}
+          options={[{ value: 'month', label: 'By month' }, { value: 'payday', label: 'By payday' }]} />
+        {mode === 'month' ? (
+          <p className="rounded-input bg-track p-3 text-sm">Each period runs from the 1st to the last day of the month, whatever day your salary comes in.</p>
+        ) : (
           <>
-            <Field label="Day of the month" hint="Starts from the next payday. Past periods keep their dates.">
+            <Field label="Payday (day of the month)" hint="Each period runs from one payday to the day before the next.">
               {(id) => (
                 <Select id={id} value={day} onChange={(e) => { setDay(Number(e.target.value)); setSaved(null) }}>
                   {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => <option key={d} value={d}>{d}</option>)}
                 </Select>
               )}
             </Field>
-            <Toggle label="Weekend payday moves to Friday" checked={toFriday} onChange={setToFriday} />
+            <Toggle label="Weekend payday moves to Friday" checked={toFriday} onChange={(v) => { setToFriday(v); setSaved(null) }} />
           </>
-        ) : (
-          <Field label="Next payday" hint={`Instead of ${fmt(range.usual)}. The month after goes back to the ${ordinal(usualDay)}.`}>
-            {(id) => <TextInput id={id} type="date" required value={date} min={range.min} max={range.max} onChange={(e) => { setDate(e.target.value); setSaved(null) }} />}
-          </Field>
         )}
-        {owned.length ? (
-          <fieldset className="flex flex-col gap-1">
-            <legend className="mb-1 text-sm font-medium">Budgets to move</legend>
-            {owned.map((b) => {
-              const v = preview(b.id)
-              return (
-                <label key={b.id} className="flex min-h-11 items-center gap-3">
-                  <input type="checkbox" className="h-5 w-5 accent-[var(--lime-strong)]" checked={picked.has(b.id)}
-                    onChange={(e) => setPicked((s) => { const n = new Set(s); if (e.target.checked) n.add(b.id); else n.delete(b.id); return n })} />
-                  <span className="min-w-0 flex-1 truncate">{b.name}</span>
-                  {v ? (
-                    <span className="shrink-0 text-xs text-muted">
-                      ends {fmt(v.before)}{v.after !== v.before && picked.has(b.id) ? <> → <b className="font-semibold text-text">{fmt(v.after)}</b></> : null}
-                    </span>
-                  ) : null}
-                </label>
-              )
-            })}
-          </fieldset>
-        ) : <p className="text-sm text-muted">New budgets will start with this payday.</p>}
-        {sharedIn ? <p className="text-xs text-muted">Budgets shared with you follow their owner's payday.</p> : null}
+        <BudgetPicks owned={owned} rulesById={rulesById} change={change} pick={pick} />
+        <p className="text-xs text-muted">
+          Changes start after today: the current period stretches or shrinks to the new start, and past periods keep their dates.
+          {sharedIn ? ' Budgets shared with you follow their owner’s period.' : ''}
+        </p>
         <ErrorText>{error}</ErrorText>
         {saved ? <p role="status" className="text-sm text-lime-strong">{saved}</p> : null}
-        <PillButton type="submit" disabled={busy || !dateOk || (kind === 'onward' && day === usualDay && !owned.some((b) => picked.has(b.id) && preview(b.id)?.after !== preview(b.id)?.before))}>
-          {busy ? 'Saving…' : 'Save payday'}
-        </PillButton>
+        <PillButton type="submit" disabled={busy || unchanged}>{busy ? 'Saving…' : 'Save period'}</PillButton>
       </form>
     </Card>
   )
 }
 
+function OnceForm({ l, owned, rulesById, current }: FormProps) {
+  const range = onceRange([current], today())
+  const [date, setDate] = useState(range.usual)
+  const [saved, setSaved] = useState<string | null>(null)
+  const { busy, error, setError, run } = useAction()
+  const pick = usePicked(owned)
+  const change: PaydayChange = { kind: 'once', date }
+  const ok = date >= range.min && date <= range.max
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    setSaved(null)
+    if (!ok) return setError(`Pick a date between ${fmt(range.min)} and ${fmt(range.max)}.`)
+    void run(async () => { await changePaydays(l, pick.ids(), change); setSaved(`Next payday moved to ${fmt(date)}.`) })
+  }
+  return (
+    <Card>
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <div>
+          <h2 className="font-semibold">Paid on a different day this month?</h2>
+          <p className="text-sm text-muted">Move just the next payday, for example when salary comes early before a holiday. The month after goes back to the {ordinal(current.paydayDay)}.</p>
+        </div>
+        <Field label="Next payday" hint={`Usually ${fmt(range.usual)}.`}>
+          {(id) => <TextInput id={id} type="date" required value={date} min={range.min} max={range.max} onChange={(e) => { setDate(e.target.value); setSaved(null); setError(null) }} />}
+        </Field>
+        <BudgetPicks owned={owned} rulesById={rulesById} change={change} pick={pick} />
+        <ErrorText>{error}</ErrorText>
+        {saved ? <p role="status" className="text-sm text-lime-strong">{saved}</p> : null}
+        <PillButton type="submit" variant="secondary" disabled={busy || !ok || date === range.usual}>{busy ? 'Saving…' : 'Move next payday'}</PillButton>
+      </form>
+    </Card>
+  )
+}
+
+function usePicked(owned: Budget[]) {
+  const [off, setOff] = useState<Set<string>>(() => new Set())
+  return {
+    has: (id: string) => !off.has(id),
+    toggle: (id: string, on: boolean) => setOff((s) => { const n = new Set(s); if (on) n.delete(id); else n.add(id); return n }),
+    ids: () => owned.filter((b) => !off.has(b.id)).map((b) => b.id),
+  }
+}
+
+/** The budgets the change moves (all ticked), each with its current period end and the new one. */
+function BudgetPicks({ owned, rulesById, change, pick }: { owned: Budget[]; rulesById: Map<string, PaydayRule[]>; change: PaydayChange; pick: ReturnType<typeof usePicked> }) {
+  if (!owned.length) return <p className="text-sm text-muted">New budgets will start with this period.</p>
+  return (
+    <fieldset className="flex flex-col gap-1">
+      <legend className="mb-1 text-sm font-medium">Budgets to change</legend>
+      {owned.map((b) => {
+        const rules = rulesById.get(b.id) ?? []
+        let ends: { before: string; after: string } | null = null
+        try {
+          ends = { before: periodFor(today(), rules).end, after: periodFor(today(), applyPaydayChange(rules, change, today())).end }
+        } catch { ends = null }
+        const on = pick.has(b.id)
+        return (
+          <label key={b.id} className="flex min-h-11 items-center gap-3">
+            <input type="checkbox" className="h-5 w-5 accent-[var(--lime-strong)]" checked={on} onChange={(e) => pick.toggle(b.id, e.target.checked)} />
+            <span className="min-w-0 flex-1 truncate">{b.name}</span>
+            {ends ? (
+              <span className="shrink-0 text-xs text-muted">
+                ends {fmt(ends.before)}{ends.after !== ends.before && on ? <> → <b className="font-semibold text-text">{fmt(ends.after)}</b></> : null}
+              </span>
+            ) : null}
+          </label>
+        )
+      })}
+    </fieldset>
+  )
+}
