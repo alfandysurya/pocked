@@ -126,9 +126,9 @@ const ACCENTS = {
 function StatTiles({ t, prev, hasPrev }: { t: Totals; prev: Totals; hasPrev: boolean }) {
   const tiles: { label: string; value: number; before: number; upIsGood: boolean }[] = [
     { label: 'Amount', value: t.amount, before: prev.amount, upIsGood: true },
+    { label: 'Remaining', value: t.remainder, before: prev.remainder, upIsGood: true },
     { label: 'Top-ups', value: t.topups, before: prev.topups, upIsGood: true },
     { label: 'Spent', value: t.spent, before: prev.spent, upIsGood: false },
-    { label: 'Remaining', value: t.remainder, before: prev.remainder, upIsGood: true },
   ]
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
