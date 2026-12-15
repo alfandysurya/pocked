@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Avatar, pictureFromFile } from '../../ui/Avatar'
+import { checkForUpdate } from '../../app/update'
 import { Link } from 'react-router-dom'
 import { signOut, supabaseConfigured, useAuthState } from '../../data/auth'
 import { Card } from '../../ui/Card'
@@ -21,7 +22,7 @@ export default function SettingsPage() {
           <p className="mt-1 text-sm text-muted">Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to turn on sign-in.</p>
         </Card>
       )}
-      <p className="text-center text-xs text-muted">Build {__BUILD_ID__}</p>
+      <BuildInfo />
     </div>
   )
 }
@@ -38,6 +39,24 @@ function Appearance() {
       <Segmented<ThemeChoice> label="Theme" value={choice} onChange={setThemeChoice}
         options={[{ value: 'system', label: 'Automatic' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
     </Card>
+  )
+}
+
+/** The running build, with a button that fetches and loads a newer one straight away. */
+function BuildInfo() {
+  const [state, setState] = useState<'idle' | 'checking' | 'updating' | 'latest' | 'offline' | 'unavailable'>('idle')
+  const label = { idle: 'Check for updates', checking: 'Checking…', updating: 'Updating…', latest: 'You have the latest version', offline: 'You are offline', unavailable: 'Reload to update' }[state]
+  const check = () => {
+    if (state === 'unavailable') return location.reload()
+    setState('checking')
+    void checkForUpdate().then(setState, () => setState('unavailable'))
+  }
+  return (
+    <div className="flex flex-col items-center gap-1 pb-2 text-center">
+      <p className="text-xs text-muted">Build {__BUILD_ID__}</p>
+      <button type="button" onClick={check} disabled={state === 'checking' || state === 'updating'} aria-live="polite"
+        className="min-h-10 rounded-full border border-border bg-surface px-4 text-sm font-semibold hover:bg-track disabled:text-muted">{label}</button>
+    </div>
   )
 }
 

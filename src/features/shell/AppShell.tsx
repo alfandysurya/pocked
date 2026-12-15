@@ -149,7 +149,7 @@ function AddMenu({ compact }: { compact: boolean }) {
       ) : null}
       <button ref={button} type="button" onClick={() => (open ? close() : setState('open'))} aria-expanded={open} aria-controls={menuId} aria-label={open ? 'Close add menu' : 'Add'}
         data-compact={compact}
-        className={`pk-press fixed z-40 grid h-14 w-14 place-items-center rounded-full bg-lime text-ink shadow-lg transition-[bottom,transform,opacity] duration-300 ease-[var(--ease-spring)] lg:hidden ${pos} ${compact && !open ? 'pointer-events-none translate-y-6 scale-75 opacity-0' : ''}`}>
+        className={`pk-press fixed z-40 grid h-14 w-14 place-items-center rounded-full bg-lime text-ink shadow-lg transition-[bottom,transform,opacity] duration-300 ease-[var(--ease-spring)] lg:hidden ${pos}`}>
         <span className={`grid place-items-center transition-transform duration-300 ease-[var(--ease-spring)] ${open ? 'rotate-45' : ''}`}>{icon(<path d="M12 5v14M5 12h14" />)}</span>
       </button>
     </>

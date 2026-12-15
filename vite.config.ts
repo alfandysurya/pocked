@@ -16,7 +16,8 @@ export default defineConfig({
   resolve: { alias: { html2canvas: jspdfStub, dompurify: jspdfStub, canvg: jspdfStub } },
   define: {
     // Shown in Settings so it is easy to tell which build a phone is running.
-    __BUILD_ID__: JSON.stringify(`${(process.env.GITHUB_SHA ?? 'local').slice(0, 7)} · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`),
+    // Build time in Jakarta time (WIB), the household's time zone.
+    __BUILD_ID__: JSON.stringify(`${(process.env.GITHUB_SHA ?? 'local').slice(0, 7)} · ${new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta' }).slice(0, 16)} WIB`),
   },
   plugins: [
     react(),
@@ -49,6 +50,10 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,ttf}'],
         navigateFallback: base + 'index.html',
         cleanupOutdatedCaches: true,
+        // A new build takes over as soon as it is downloaded, and the page reloads into it (autoUpdate), so phones
+        // don't stay a version behind until every tab is closed.
+        skipWaiting: true,
+        clientsClaim: true,
       },
     }),
   ],
