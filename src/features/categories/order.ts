@@ -22,3 +22,12 @@ export function activeNamed<T extends { name: string; archived_at: string | null
   const n = name.trim().toLocaleLowerCase()
   return list.find((c) => !c.archived_at && c.name.trim().toLocaleLowerCase() === n)
 }
+
+/** Rows whose sort changes when the row at `from` is dragged to `to`; empty when nothing moves. */
+export function reorderList<T extends Sortable>(list: T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return []
+  const next = [...list]
+  const [moved] = next.splice(from, 1)
+  next.splice(to, 0, moved)
+  return next.flatMap((c, k) => (c.sort === k ? [] : [{ ...c, sort: k }]))
+}
