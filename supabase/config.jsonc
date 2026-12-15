@@ -443,14 +443,18 @@
     },
 
     // OAuth server configuration
+    // Pockéd is an OAuth 2.1 server so Claude can connect (supabase/functions/mcp); the app's consent page is
+    // src/features/oauth/ConsentPage.tsx. Claude registers itself (dynamic client registration).
     "oauth_server": {
-      // Enable OAuth server functionality
-      "enabled": false,
-      // Path for OAuth consent flow UI
+      "enabled": true,
       "authorization_url_path": "/oauth/consent",
-      // Allow dynamic client registration
-      "allow_dynamic_registration": false
+      "allow_dynamic_registration": true
     }
+  },
+
+  // The MCP server checks tokens itself and must answer unauthenticated requests with its sign-in challenge
+  "functions": {
+    "mcp": { "verify_jwt": false }
   },
 
   "edge_runtime": {
