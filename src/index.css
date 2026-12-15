@@ -168,3 +168,12 @@ body {
 /* SVG bars grow with transform only */
 @keyframes pk-svg-grow-x { from { transform: scaleX(0); opacity: 0.4; } to { transform: scaleX(1); opacity: 1; } }
 @keyframes pk-svg-grow-y { from { transform: scaleY(0); opacity: 0.4; } to { transform: scaleY(1); opacity: 1; } }
+
+/* iOS Safari draws date inputs at their own intrinsic width, so they spill past the card. Keep them the
+   width of their field, with the date text left-aligned like the other inputs. */
+input[type='date'], input[type='month'] { appearance: none; display: block; min-width: 0; max-width: 100%; }
+input[type='date']::-webkit-date-and-time-value, input[type='month']::-webkit-date-and-time-value { text-align: left; margin: 0; }
+
+/* Goal rings fill in from the top with the spring, and slide to a new value */
+@keyframes pk-ring { from { stroke-dasharray: 0 10000; } }
+.pk-ring { animation: pk-ring var(--spring-dur) var(--ease-spring) both; transition: stroke-dashoffset 600ms var(--ease-spring); }

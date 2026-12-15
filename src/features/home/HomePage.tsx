@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Sheet } from '../../ui/Sheet'
 import { ActionTiles, TILE_ICONS } from '../../ui/ActionTiles'
+import { GoalCard, isGoal } from '../goals/GoalParts'
 import { currentPeriod, PaydayCard } from '../settings/PaydayCard'
 import { Link } from 'react-router-dom'
 import { Card } from '../../ui/Card'
@@ -78,7 +79,10 @@ function Budgets({ l }: { l: Ledger }) {
     // A budget that did not exist yet in that period drops out of the past view.
     return { b, s, existed: !s || s.period.end >= b.first_period_start }
   })
-  const rows = all.filter((r) => r.existed)
+  const shown = all.filter((r) => r.existed)
+  // Goals are money put aside, not money to spend: they have their own row and stay out of the totals.
+  const rows = shown.filter((r) => !isGoal(r.b))
+  const goals = shown.filter((r) => isGoal(r.b))
   const canGoBack = all.some((r) => r.s && r.s.period.start > r.b.first_period_start)
   const ready = rows.map((r) => r.s).filter((s): s is PeriodSummary => s !== null)
   const total = ready.reduce((n, s) => n + s.remainder, 0)
@@ -129,7 +133,7 @@ function Budgets({ l }: { l: Ledger }) {
         <h2 className="text-lg font-semibold">Budgets</h2>
         <PillLink to="/budgets/new">New budget</PillLink>
       </div>
-      {rows.length === 0 ? (
+      {rows.length === 0 && goals.length ? null : rows.length === 0 ? (
         <Card className="flex flex-col gap-2">
           <p className="font-medium">No budgets yet</p>
           <p className="text-sm text-muted">A budget is a pocket of money that refills every payday. Create one for groceries, bills or savings, then log what you spend from it.</p>
@@ -138,6 +142,20 @@ function Budgets({ l }: { l: Ledger }) {
         <div className="pk-stagger grid gap-3 md:grid-cols-2">
           {rows.map(({ b, s }, i) => <BudgetCard key={b.id} l={l} b={b} s={s} index={i} />)}
         </div>
+      )}
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold">Goals</h2>
+        {goals.length ? <PillLink to="/budgets/new?kind=goal">New goal</PillLink> : null}
+      </div>
+      {goals.length ? (
+        <div className="pk-stagger grid gap-3 md:grid-cols-2">
+          {goals.map(({ b, s }) => <GoalCard key={b.id} l={l} b={b} s={s} index={l.budgets.indexOf(b)} />)}
+        </div>
+      ) : (
+        <Link to="/budgets/new?kind=goal" className="pk-press flex items-center gap-3 rounded-card border-2 border-dashed border-border p-4 hover:border-text/30">
+          <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-yellow text-ink">{TILE_ICONS.save}</span>
+          <span><span className="block font-medium">Saving for something?</span><span className="text-sm text-muted">Create a goal, like a trip, and watch it fill up.</span></span>
+        </Link>
       )}
       {archivedCount > 0 ? <Link to="/budgets/archived" className="text-center text-sm font-medium underline">Archived budgets ({archivedCount})</Link> : null}
     </>

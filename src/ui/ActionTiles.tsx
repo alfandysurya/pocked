@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
-export type Tile = { to: string; label: string; icon: ReactNode; tone?: 'danger' | 'lime' | 'plain' }
+export type Tile = { to: string; label: string; icon: ReactNode; tone?: 'danger' | 'lime' | 'yellow' | 'plain' }
 
 const glyph = (d: string) => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
@@ -12,10 +12,11 @@ export const TILE_ICONS = {
   topup: glyph('M12 5v14M6 13l6 6 6-6'),
   move: glyph('M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4'),
   edit: glyph('M4 20h4L19 9l-4-4L4 16zM14 6l4 4'),
+  save: glyph('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01'),
   members: glyph('M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM21 20v-1a4 4 0 0 0-3-3.9M16 4.1a3.5 3.5 0 0 1 0 6.8'),
 }
 
-const TONES = { danger: 'bg-danger text-white', lime: 'bg-lime text-ink', plain: 'bg-track text-text' }
+const TONES = { danger: 'bg-danger text-white', lime: 'bg-lime text-ink', yellow: 'bg-yellow text-ink', plain: 'bg-track text-text' }
 
 /** A row of round icon buttons with a label under each, like a banking app's quick actions. */
 export function ActionTiles({ tiles, bare = false, label = 'Budget actions' }: { tiles: Tile[]; bare?: boolean; label?: string }) {

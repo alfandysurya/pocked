@@ -1,4 +1,5 @@
 import { ActionTiles, TILE_ICONS } from '../../ui/ActionTiles'
+import { GoalHero, isGoal } from '../goals/GoalParts'
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Card } from '../../ui/Card'
@@ -30,6 +31,7 @@ export default function BudgetDetailPage() {
       <PageHeader title={b.name} action={<span className="flex items-center gap-2"><BudgetIcon icon={b.icon} color={b.color} name={b.name} index={l.budgets.indexOf(b)} /><SharedBadge l={l} budgetId={b.id} /></span>} />
       {b.archived_at ? <p className="rounded-input bg-track p-3 text-sm">This budget is archived. Its records are read-only.</p> : null}
 
+      {isGoal(b) && offset === 0 ? <GoalHero l={l} b={b} s={s} /> : null}
       {s ? (
         <Card className="flex flex-col gap-4">
           <div className="flex items-center justify-between gap-2">
@@ -42,7 +44,13 @@ export default function BudgetDetailPage() {
       ) : <p className="text-muted">Loading periods…</p>}
 
       {!b.archived_at ? (
-        <ActionTiles tiles={[
+        <ActionTiles tiles={isGoal(b) ? [
+          ...(can(l, b.id, 'add_topup') ? [{ to: `/tx/new?type=topup&budget=${b.id}`, label: 'Save', icon: TILE_ICONS.save, tone: 'yellow' as const }] : []),
+          ...(can(l, b.id, 'add_expense') ? [{ to: `/tx/new?type=expense&budget=${b.id}`, label: 'Spend', icon: TILE_ICONS.expense, tone: 'danger' as const }] : []),
+          ...(can(l, b.id, 'move_money') ? [{ to: `/tx/new?type=move&budget=${b.id}`, label: 'Move', icon: TILE_ICONS.move }] : []),
+          ...(can(l, b.id, 'settings') ? [{ to: `/budgets/${b.id}/edit`, label: 'Edit', icon: TILE_ICONS.edit }] : []),
+          { to: `/budgets/${b.id}/members`, label: 'Members', icon: TILE_ICONS.members },
+        ] : [
           ...(can(l, b.id, 'add_expense') ? [{ to: `/tx/new?type=expense&budget=${b.id}`, label: 'Expense', icon: TILE_ICONS.expense, tone: 'danger' as const }] : []),
           ...(can(l, b.id, 'add_topup') ? [{ to: `/tx/new?type=topup&budget=${b.id}`, label: 'Top-up', icon: TILE_ICONS.topup, tone: 'lime' as const }] : []),
           ...(can(l, b.id, 'move_money') ? [{ to: `/tx/new?type=move&budget=${b.id}`, label: 'Move', icon: TILE_ICONS.move }] : []),
