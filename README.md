@@ -34,6 +34,19 @@ Writes need a connection in M1; M2 adds the outbox and offline writes without ch
 
 **Inviting household members needs custom SMTP.** An invite puts the email on the allowlist, and the person joins the next time they sign in with that address. Google sign-in works without email; the email-link sign-in only reaches members of your Supabase organisation until you set up SMTP (Supabase > Authentication > Emails > SMTP, with Resend or Brevo).
 
+## Home Screen widget
+
+Settings › Home Screen widget makes a read-only widget key and a ready script for the free
+[Scriptable](https://apps.apple.com/app/scriptable/id1405459188) app on iPhone. The widget shows what is left in each
+budget this period (and goals in the large size), and opens Pockéd when tapped.
+
+- Feed: `POST /rest/v1/rpc/widget_summary` with the public anon key as `apikey` and `{"key": "pkw_…", "today": "YYYY-MM-DD"}`.
+  It returns the person's active budgets and goals with `available`, `spent` and `remaining` for the period containing
+  `today` (Jakarta date if left out), worked out as on Home, plus totals for budgets.
+- Keys (migration 0009): only a SHA-256 of each key is stored, at most 5 working keys per person, each one can be
+  turned off in Settings. A key only reads.
+- The script template is `src/features/widget/scriptable/pocked-widget.js`; the app fills in the addresses and the key.
+
 ## Local development
 
 ```bash
