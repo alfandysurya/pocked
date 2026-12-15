@@ -43,7 +43,7 @@ export default function BudgetDetailPage() {
 
       {!b.archived_at ? (
         <ActionTiles tiles={[
-          ...(can(l, b.id, 'add_expense') ? [{ to: `/tx/new?type=expense&budget=${b.id}`, label: 'Expense', icon: TILE_ICONS.expense, tone: 'primary' as const }] : []),
+          ...(can(l, b.id, 'add_expense') ? [{ to: `/tx/new?type=expense&budget=${b.id}`, label: 'Expense', icon: TILE_ICONS.expense, tone: 'danger' as const }] : []),
           ...(can(l, b.id, 'add_topup') ? [{ to: `/tx/new?type=topup&budget=${b.id}`, label: 'Top-up', icon: TILE_ICONS.topup, tone: 'lime' as const }] : []),
           ...(can(l, b.id, 'move_money') ? [{ to: `/tx/new?type=move&budget=${b.id}`, label: 'Move', icon: TILE_ICONS.move }] : []),
           ...(can(l, b.id, 'settings') ? [{ to: `/budgets/${b.id}/edit`, label: 'Edit', icon: TILE_ICONS.edit }] : []),
