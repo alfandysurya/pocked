@@ -42,7 +42,16 @@ export function PaydayCard({ l, p, inSheet = false }: { l: Ledger; p: Profile; i
   return (
     <>
       <PeriodForm key={`${current.paydayDay}|${current.toFriday}`} l={l} p={p} owned={owned} rulesById={rulesById} current={current} currentMode={currentMode} sharedIn={sharedIn} now={now} saved={saved} setSaved={setSaved} inSheet={inSheet} />
-      {currentMode === 'payday' && owned.length ? <OnceForm l={l} owned={owned} rulesById={rulesById} current={current} /> : null}
+      {currentMode === 'payday' && owned.length ? (
+        inSheet ? (
+          <details className="group">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center gap-1 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+              Paid on a different day this month? <span aria-hidden className="transition-transform group-open:rotate-180">▾</span>
+            </summary>
+            <div className="mt-2"><OnceForm l={l} owned={owned} rulesById={rulesById} current={current} /></div>
+          </details>
+        ) : <OnceForm l={l} owned={owned} rulesById={rulesById} current={current} />
+      ) : null}
     </>
   )
 }
@@ -95,8 +104,7 @@ function PeriodForm({ l, p, owned, rulesById, current, currentMode, sharedIn, no
         )}
         <BudgetPicks owned={owned} rulesById={rulesById} change={change} pick={pick} />
         <p className="text-xs text-muted">
-          Changes start after today: the current period stretches or shrinks to the new start, and past periods keep their dates.
-          {sharedIn ? ' Budgets shared with you follow their owner’s period.' : ''}
+          Starts after today. Past periods keep their dates.{sharedIn ? ' Budgets shared with you follow their owner’s period.' : ''}
         </p>
         <ErrorText>{error}</ErrorText>
         {saved ? <p role="status" className="text-sm text-lime-strong">{saved}</p> : null}
@@ -148,31 +156,45 @@ function usePicked(owned: Budget[]) {
   }
 }
 
-/** The budgets the change moves (all ticked), each with its current period end and the new one. */
+/** The budgets the change moves (all ticked, folded away), with the new end of the current period up front. */
 function BudgetPicks({ owned, rulesById, change, pick }: { owned: Budget[]; rulesById: Map<string, PaydayRule[]>; change: PaydayChange; pick: ReturnType<typeof usePicked> }) {
   if (!owned.length) return <p className="text-sm text-muted">New budgets will start with this period.</p>
+  const ends = (id: string) => {
+    const rules = rulesById.get(id) ?? []
+    try { return { before: periodFor(today(), rules).end, after: periodFor(today(), applyPaydayChange(rules, change, today())).end } } catch { return null }
+  }
+  const picked = owned.filter((b) => pick.has(b.id))
+  const first = picked[0] ? ends(picked[0].id) : null
   return (
-    <fieldset className="flex flex-col gap-1">
-      <legend className="mb-1 text-sm font-medium">Budgets to change</legend>
-      {owned.map((b) => {
-        const rules = rulesById.get(b.id) ?? []
-        let ends: { before: string; after: string } | null = null
-        try {
-          ends = { before: periodFor(today(), rules).end, after: periodFor(today(), applyPaydayChange(rules, change, today())).end }
-        } catch { ends = null }
-        const on = pick.has(b.id)
-        return (
-          <label key={b.id} className="flex min-h-11 items-center gap-3">
-            <input type="checkbox" className="h-5 w-5 accent-[var(--lime-strong)]" checked={on} onChange={(e) => pick.toggle(b.id, e.target.checked)} />
-            <span className="min-w-0 flex-1 truncate">{b.name}</span>
-            {ends ? (
-              <span className="shrink-0 text-xs text-muted">
-                ends {fmt(ends.before)}{ends.after !== ends.before && on ? <> → <b className="font-semibold text-text">{fmt(ends.after)}</b></> : null}
-              </span>
-            ) : null}
-          </label>
-        )
-      })}
-    </fieldset>
+    <div className="flex flex-col gap-2">
+      {first && first.after !== first.before ? (
+        <p className="rounded-input bg-lime/20 p-3 text-sm">This period will end <b className="font-semibold">{fmt(first.after)}</b> instead of {fmt(first.before)}.</p>
+      ) : null}
+      <details className="group rounded-input border border-border">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm [&::-webkit-details-marker]:hidden">
+          <span>Applies to {picked.length === owned.length ? `all ${owned.length}` : `${picked.length} of ${owned.length}`} budget{owned.length === 1 ? '' : 's'} you own</span>
+          <span className="font-semibold underline group-open:hidden">Change</span>
+          <span className="hidden font-semibold group-open:inline">Done</span>
+        </summary>
+        <fieldset className="flex flex-col gap-1 border-t border-border px-3 py-2">
+          <legend className="sr-only">Budgets to change</legend>
+          {owned.map((b) => {
+            const v = ends(b.id)
+            const on = pick.has(b.id)
+            return (
+              <label key={b.id} className="flex min-h-11 items-center gap-3">
+                <input type="checkbox" className="h-5 w-5 accent-[var(--lime-strong)]" checked={on} onChange={(e) => pick.toggle(b.id, e.target.checked)} />
+                <span className="min-w-0 flex-1 truncate">{b.name}</span>
+                {v ? (
+                  <span className="shrink-0 text-xs text-muted">
+                    ends {fmt(v.before)}{v.after !== v.before && on ? <> → <b className="font-semibold text-text">{fmt(v.after)}</b></> : null}
+                  </span>
+                ) : null}
+              </label>
+            )
+          })}
+        </fieldset>
+      </details>
+    </div>
   )
 }

@@ -18,9 +18,9 @@ export const TILE_ICONS = {
 const TONES = { danger: 'bg-danger text-white', lime: 'bg-lime text-ink', plain: 'bg-track text-text' }
 
 /** A row of round icon buttons with a label under each, like a banking app's quick actions. */
-export function ActionTiles({ tiles }: { tiles: Tile[] }) {
+export function ActionTiles({ tiles, bare = false, label = 'Budget actions' }: { tiles: Tile[]; bare?: boolean; label?: string }) {
   return (
-    <nav aria-label="Budget actions" className="grid gap-1 rounded-card border border-border bg-surface p-3" style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}>
+    <nav aria-label={label} className={`grid gap-1 ${bare ? '' : 'rounded-card border border-border bg-surface p-3'}`} style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}>
       {tiles.map((t) => (
         <Link key={t.label} to={t.to} className="pk-press group flex min-w-0 flex-col items-center gap-1.5 rounded-2xl py-1.5 text-center">
           <span className={`grid h-12 w-12 place-items-center rounded-full transition-transform group-active:scale-95 ${TONES[t.tone ?? 'plain']}`}>{t.icon}</span>

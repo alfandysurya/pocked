@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { Sheet } from '../../ui/Sheet'
+import { ActionTiles, TILE_ICONS } from '../../ui/ActionTiles'
 import { currentPeriod, PaydayCard } from '../settings/PaydayCard'
 import { Link } from 'react-router-dom'
 import { Card } from '../../ui/Card'
@@ -96,19 +97,18 @@ function Budgets({ l }: { l: Ledger }) {
       <InviteCards l={l} />
       <UnallocatedBanner l={l} />
       <Card>
-        <div className="-mx-2 -mt-1 mb-2 flex items-center justify-between gap-2">
+        <div className="-mx-2 -mt-1 mb-2 flex items-center gap-1">
           <button type="button" aria-label="Previous period" disabled={!canGoBack} onClick={() => setOffset(offset - 1)} className="pk-press grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-track disabled:opacity-30">‹</button>
           {first && last ? (
             <button type="button" onClick={() => setOffset(0)} disabled={offset === 0} aria-label={offset === 0 ? undefined : 'Back to this period'} className="min-w-0 rounded-full disabled:cursor-default">
               <PeriodChip start={first} end={last} note={starts.size > 1 || ends.size > 1 ? 'budget periods differ' : offset === 0 ? 'now' : undefined} />
             </button>
-          ) : <span />}
+          ) : null}
           <button type="button" aria-label="Next period" disabled={offset >= 0} onClick={() => setOffset(offset + 1)} className="pk-press grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-track disabled:opacity-30">›</button>
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-sm text-muted">{offset === 0 ? 'Remaining this period' : 'Remaining at the end of that period'}</p>
+          <span className="flex-1" />
           <PeriodSwitch l={l} />
         </div>
+        <p className="text-sm text-muted">{offset === 0 ? 'Remaining this period' : 'Remaining at the end of that period'}</p>
         <p className={`amount mt-2 text-4xl font-semibold ${total < 0 ? 'text-danger-strong' : ''}`}><AnimatedAmount value={total} /></p>
         <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
           <div><p className="text-muted">Top-ups</p><p className="amount font-medium text-lime-strong">{formatIdr(topups)}</p></div>
@@ -116,11 +116,13 @@ function Budgets({ l }: { l: Ledger }) {
         </div>
         {offset !== 0 ? (
           <button type="button" onClick={() => setOffset(0)} className="mt-4 text-sm font-medium underline">Back to this period</button>
-        ) : <div className="mt-4 flex flex-wrap gap-2">
-          <PillLink to="/tx/new?type=expense" variant="primary">Add expense</PillLink>
-          <PillLink to="/tx/new?type=topup">Add top-up</PillLink>
-          {active.length > 1 ? <PillLink to="/tx/new?type=move">Move money</PillLink> : null}
-        </div>}
+        ) : (
+          <div className="mt-4 -mx-2"><ActionTiles bare label="Add" tiles={[
+            { to: '/tx/new?type=expense', label: 'Expense', icon: TILE_ICONS.expense, tone: 'danger' },
+            { to: '/tx/new?type=topup', label: 'Top-up', icon: TILE_ICONS.topup, tone: 'lime' },
+            ...(active.length > 1 ? [{ to: '/tx/new?type=move', label: 'Move', icon: TILE_ICONS.move }] : []),
+          ]} /></div>
+        )}
       </Card>
 
       <div className="flex items-center justify-between">
@@ -151,11 +153,12 @@ function PeriodSwitch({ l }: { l: Ledger }) {
   const { label } = currentPeriod(l, p)
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
-        className="pk-press -my-1 inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-track px-3 text-xs font-semibold hover:bg-border">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
-        {label}
-        <span aria-hidden className="text-muted">▾</span>
+      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={`Budget period: ${label}. Change`} title={label}
+        className="pk-press grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted hover:bg-track hover:text-text">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
+          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+        </svg>
       </button>
       {open ? <Sheet title="Budget period" onClose={close}><PaydayCard l={l} p={p} inSheet /></Sheet> : null}
     </>
