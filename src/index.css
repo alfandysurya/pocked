@@ -77,7 +77,6 @@ body {
 .pk-glass { background: color-mix(in srgb, var(--color-surface) 78%, transparent); backdrop-filter: blur(18px) saturate(1.6); transform: translateZ(0); }
 @keyframes pk-pop { from { opacity: 0; transform: translateY(8px) scale(0.92); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
 .pk-pop { transform-origin: bottom right; animation: pk-pop 260ms var(--ease-spring) both; }
-.pk-pop-down { transform-origin: top left; }
 .pk-pop[data-state='closing'] { animation: pk-pop-out 200ms var(--ease-out-soft) both; }
 .pk-pop[data-state='closing'] > * { animation: none; }
 @keyframes pk-pop-out { from { opacity: 1; transform: none; filter: none; } to { opacity: 0; transform: translateY(6px) scale(0.94); filter: blur(4px); } }
