@@ -16,6 +16,8 @@ export type EndRule = 'carry' | 'move'
 export type Budget = Synced & {
   id: string; owner_id: string; category_id: string; name: string; icon: string | null; color: string | null
   first_period_start: Ymd; end_rule: EndRule; move_to_budget_id: string | null; archived_at: string | null
+  /** Savings goal: target amount and optional date (migration 0007). Optional: rows cached before it lack them. */
+  goal_amount?: number | null; goal_date?: Ymd | null
 }
 export type BudgetPayday = Synced & {
   id: string; budget_id: string; effective_from: Ymd; payday_day: number; to_friday: boolean; deleted_at: string | null

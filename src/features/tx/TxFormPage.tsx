@@ -1,3 +1,4 @@
+import { isGoal } from '../goals/GoalParts'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Card } from '../../ui/Card'
@@ -38,7 +39,10 @@ function TxForm({ l, t }: { l: Ledger; t?: Transaction }) {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [kind, setKind] = useState<Kind>(t ? (t.type as Kind) : params.get('type') === 'topup' ? 'topup' : 'expense')
-  const usable = (k: Kind) => l.budgets.filter((b) => !b.archived_at && (can(l, b.id, perm(k)) || (t && t.budget_id === b.id && mayEdit(l, t))))
+  // "Save" in the + menu opens a top-up limited to goals
+  const onlyGoals = !t && params.get('goals') === '1'
+  const usable = (k: Kind) => l.budgets.filter((b) => !b.archived_at && (!onlyGoals || k !== 'topup' || isGoal(b))
+    && (can(l, b.id, perm(k)) || (t && t.budget_id === b.id && mayEdit(l, t))))
   const budgets = usable(kind)
   const [lastBudget] = useState(() => localStorage.getItem('pocked:lastBudget'))
   const [pickedBudget, setBudgetId] = useState<string | null>(t?.budget_id ?? params.get('budget') ?? lastBudget)

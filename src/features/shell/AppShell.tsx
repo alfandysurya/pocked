@@ -3,6 +3,8 @@ import { flushSync } from 'react-dom'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { localPref } from '../../app/localPref'
 import { Logo } from '../../ui/Logo'
+import { can, useLedger } from '../../data/hooks'
+import { isGoal } from '../goals/GoalParts'
 
 const icon = (d: ReactNode) => (
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{d}</svg>
@@ -91,14 +93,29 @@ const ADD_ITEMS: { to: string; label: string; hint: string; icon: ReactNode; ton
   { to: '/budgets/new', label: 'New budget', hint: 'A pocket for each payday', icon: icon(<><rect x="3" y="6" width="18" height="14" rx="3" /><path d="M3 10h18M12 13v4M10 15h4" /></>), tone: 'bg-track hover:bg-border', dot: 'bg-muted text-surface' },
 ]
 
+/** The add items, plus "Save" once the user has a goal they can add to (it opens a top-up into a goal). */
+function useAddItems() {
+  const l = useLedger()
+  const goals = l ? l.budgets.filter((b) => isGoal(b) && !b.archived_at && can(l, b.id, 'add_topup')) : []
+  if (!goals.length) return ADD_ITEMS
+  const to = goals.length === 1 ? `/tx/new?type=topup&budget=${goals[0].id}` : '/tx/new?type=topup&goals=1'
+  const save = {
+    to, label: 'Save', hint: 'Put money into a goal',
+    icon: icon(<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4" /><path d="M12 12h.01" /></>),
+    tone: 'bg-yellow/25 hover:bg-yellow/40', dot: 'bg-yellow text-ink',
+  }
+  return [ADD_ITEMS[0], ADD_ITEMS[1], save, ADD_ITEMS[2]]
+}
+
 /** The floating + button: opens a small menu to add an expense, a top-up or a budget. */
 /** Wide screens: the three add actions sit open in the menu (no + button): tinted rows down the side, or round
  *  tinted buttons in the top bar. */
 function AddActions({ top }: { top: boolean }) {
+  const items = useAddItems()
   return (
     <div role="group" aria-label="Add" className={top ? 'flex items-center gap-1 border-l border-border pl-2' : 'flex flex-col gap-1.5'}>
       {!top ? <p className="px-4 pb-1 text-xs font-semibold text-muted">Add</p> : null}
-      {ADD_ITEMS.map((it) => (
+      {items.map((it) => (
         <Link key={it.to} to={it.to} title={top ? it.label : undefined} aria-label={top ? it.label : undefined}
           className={`pk-press flex items-center gap-3 rounded-full font-medium ${top ? 'h-10 w-10 justify-center' : 'min-h-11 px-2.5'} ${top ? '' : it.tone}`}>
           <span aria-hidden className={`grid shrink-0 place-items-center rounded-full ${top ? 'h-10 w-10' : 'h-8 w-8'} ${it.dot}`}>{it.icon}</span>
@@ -119,6 +136,7 @@ function AddMenu({ compact }: { compact: boolean }) {
   const [at, setAt] = useState(pathname + search)
   if (at !== pathname + search) { setAt(pathname + search); if (state !== 'closed') setState('closed') }
   const button = useRef<HTMLButtonElement>(null)
+  const items = useAddItems()
   useEffect(() => {
     if (state !== 'closing') return
     const t = setTimeout(() => setState('closed'), 240)
@@ -139,7 +157,7 @@ function AddMenu({ compact }: { compact: boolean }) {
       {shown ? (
         <div id={menuId} data-compact={compact} data-state={state} inert={!open}
           className={`pk-pop z-40 flex w-64 flex-col gap-1.5 rounded-card border border-border bg-surface p-2 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.35)] fixed ${pos} mb-16 lg:hidden`}>
-          {ADD_ITEMS.map((it) => (
+          {items.map((it) => (
             <Link key={it.to} to={it.to} className={`flex min-h-14 items-center gap-3 rounded-input px-3 py-2 ${it.tone}`}>
               <span aria-hidden className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${it.dot}`}>{it.icon}</span>
               <span className="flex flex-col"><span className="font-medium">{it.label}</span><span className="text-xs text-muted">{it.hint}</span></span>

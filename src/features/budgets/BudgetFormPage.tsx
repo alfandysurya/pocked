@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Card } from '../../ui/Card'
 import { PillButton } from '../../ui/PillButton'
 import { AmountInput, ChipPicker, ErrorText, Field, PageHeader, Segmented, Select, TextInput, Toggle, useAction } from '../../ui/forms'
 import { formatIdr, parseIdr } from '../../domain/money'
-import { formatRange } from '../../domain/dates'
+import { formatDate, formatRange } from '../../domain/dates'
 import { amountFor, summarise } from '../../domain/summary'
 import { periodFor } from '../../domain/period'
 import { today } from '../../data/session'
@@ -13,6 +13,7 @@ import type { AmountScope, Budget, EndRule } from '../../data/types'
 import { BudgetIcon, COLORS, ColorPicker, IconPicker } from '../../ui/palette'
 import { categoryColor } from './parts'
 import { createBudget, currentRule, updateBudget, type BudgetDraft } from './actions'
+import { goalProgress, suggestPerPeriod } from '../../domain/goal'
 
 export default function BudgetFormPage() {
   const { id } = useParams()
@@ -26,6 +27,11 @@ export default function BudgetFormPage() {
 
 function BudgetForm({ l, b }: { l: Ledger; b?: Budget }) {
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const [kind, setKind] = useState<'spending' | 'goal'>(b ? (b.goal_amount ? 'goal' : 'spending') : params.get('kind') === 'goal' ? 'goal' : 'spending')
+  const isGoal = kind === 'goal'
+  const [target, setTarget] = useState(b?.goal_amount ? String(b.goal_amount) : '')
+  const [goalDate, setGoalDate] = useState(b?.goal_date ?? '')
   const ownerId = b?.owner_id ?? l.me ?? ''
   const cats = categoriesOf(l, ownerId, 'budget')
   const rule = b ? currentRule(l, b.id) : null
@@ -37,7 +43,9 @@ function BudgetForm({ l, b }: { l: Ledger; b?: Budget }) {
   const [name, setName] = useState(b?.name ?? '')
   const [pickedCategory, setCategoryId] = useState<string | null>(b?.category_id ?? null)
   // Lists may still be loading on first render: default to the first category once they arrive
-  const categoryId = pickedCategory ?? cats[0]?.id ?? null
+  // A new goal starts in a savings category when the list has one
+  const savingsCat = cats.find((c) => /saving|tabungan/i.test(c.name))?.id
+  const categoryId = pickedCategory ?? (isGoal && !b ? savingsCat : undefined) ?? cats[0]?.id ?? null
   const [amount, setAmount] = useState(startAmount !== null ? String(startAmount) : '')
   const [scope, setScope] = useState<AmountScope>('onward')
   const [pickedPayday, setPaydayDay] = useState<number | null>(rule?.paydayDay ?? null)
@@ -47,7 +55,7 @@ function BudgetForm({ l, b }: { l: Ledger; b?: Budget }) {
   const [moveTo, setMoveTo] = useState<string | null>(b?.move_to_budget_id ?? null)
   const [icon, setIcon] = useState<string | null>(b?.icon ?? null)
   // New budgets take the next palette colour after the user's existing ones
-  const [color, setColor] = useState<string | null>(b?.color ?? COLORS[l.budgets.filter((x) => !x.archived_at).length % COLORS.length].key)
+  const [color, setColor] = useState<string | null>(b?.color ?? (params.get('kind') === 'goal' ? 'yellow' : COLORS[l.budgets.filter((x) => !x.archived_at).length % COLORS.length].key))
   const { busy, error, setError, run } = useAction()
 
   const parsed = parseIdr(amount)
@@ -55,13 +63,24 @@ function BudgetForm({ l, b }: { l: Ledger; b?: Budget }) {
   const amountChanged = b !== undefined && parsed !== null && parsed !== startAmount
   const preview = periodFor(today(), [{ effectiveFrom: '2000-01-01', paydayDay, toFriday }])
 
+  const parsedTarget = parseIdr(target)
+  const rulesNow = input?.rules ?? [{ effectiveFrom: '2000-01-01', paydayDay, toFriday }]
+  const suggestion = !isGoal || !parsedTarget || !goalDate ? null
+    : b && input ? goalProgress(summarise(input, today()).remainder, parsedTarget, rulesNow, today(), goalDate).perPeriod
+      : suggestPerPeriod(parsedTarget, rulesNow, today(), goalDate)
+
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (!name.trim()) return setError('Give the budget a name.')
+    if (!name.trim()) return setError(isGoal ? 'Give the goal a name.' : 'Give the budget a name.')
+    if (isGoal && !parsedTarget) return setError('Enter the amount you want to save.')
+    if (isGoal && goalDate && goalDate <= today()) return setError('Pick a target date after today.')
     if (!categoryId) return setError('Pick a budget category.')
-    if (parsed === null) return setError('Enter the amount for each period.')
-    if (endRule === 'move' && !moveTo) return setError('Pick the budget that receives what is left.')
-    const d: BudgetDraft = { name, categoryId, amount: parsed, paydayDay, toFriday, endRule, moveTo, icon, color }
+    if (parsed === null) return setError(isGoal ? 'Enter how much to add each period (0 is fine).' : 'Enter the amount for each period.')
+    if (!isGoal && endRule === 'move' && !moveTo) return setError('Pick the budget that receives what is left.')
+    const d: BudgetDraft = {
+      name, categoryId, amount: parsed, paydayDay, toFriday, endRule: isGoal ? 'carry' : endRule, moveTo: isGoal ? null : moveTo, icon, color,
+      goalAmount: isGoal ? parsedTarget : null, goalDate: isGoal && goalDate ? goalDate : null,
+    }
     void run(async () => {
       if (b) { await updateBudget(l, b, d, scope); navigate(`/budgets/${b.id}`, { replace: true }) }
       else { const id = await createBudget(d); navigate(`/budgets/${id}`, { replace: true }) }
@@ -70,12 +89,17 @@ function BudgetForm({ l, b }: { l: Ledger; b?: Budget }) {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <PageHeader title={b ? `Edit ${b.name}` : 'New budget'} />
+      <PageHeader title={b ? `Edit ${b.name}` : isGoal ? 'New savings goal' : 'New budget'} />
+      <div className="flex flex-col gap-1.5">
+        <Segmented label="Budget type" value={kind} onChange={setKind}
+          options={[{ value: 'spending', label: 'Spending' }, { value: 'goal', label: 'Savings goal' }]} />
+        <p className="px-1 text-xs text-muted">{isGoal ? 'Money you put aside for something, like a trip. It fills up towards a target.' : 'Money you spend from each period, like groceries or bills.'}</p>
+      </div>
       <Card className="flex flex-col gap-4">
         <div className="flex items-end gap-3">
           <BudgetIcon icon={icon} color={color} name={name || 'B'} size={48} />
           <div className="min-w-0 flex-1">
-            <Field label="Name">{(id) => <TextInput id={id} required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder="Groceries" />}</Field>
+            <Field label="Name">{(id) => <TextInput id={id} required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder={isGoal ? 'Japan trip' : 'Groceries'} />}</Field>
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
@@ -96,7 +120,22 @@ function BudgetForm({ l, b }: { l: Ledger; b?: Budget }) {
       </Card>
 
       <Card className="flex flex-col gap-4">
-        <Field label="Amount each period">{(id) => <AmountInput id={id} value={amount} onChange={setAmount} />}</Field>
+        {isGoal ? (
+          <>
+            <Field label="Target">{(id) => <AmountInput id={id} value={target} onChange={setTarget} />}</Field>
+            <Field label="Target date (optional)" hint="When you want to have it saved by.">
+              {(id) => <TextInput id={id} type="date" value={goalDate} min={today()} max="2999-12-31" onChange={(e) => setGoalDate(e.target.value)} />}
+            </Field>
+          </>
+        ) : null}
+        <Field label={isGoal ? 'Add each period' : 'Amount each period'} hint={isGoal ? 'Counts as allocated in your Plan. You can also add extra any time with Save.' : undefined}>
+          {(id) => <AmountInput id={id} value={amount} onChange={setAmount} />}
+        </Field>
+        {suggestion !== null && suggestion !== parsed ? (
+          <button type="button" onClick={() => setAmount(String(suggestion))} className="-mt-2 self-start rounded-input bg-lime/20 px-3 py-2 text-left text-sm">
+            Add <b className="font-semibold">{formatIdr(suggestion)}</b> each period to reach {formatIdr(parsedTarget ?? 0)} by {formatDate(goalDate)}. <span className="font-semibold underline">Use this</span>
+          </button>
+        ) : null}
         {amountChanged ? (
           <div className="flex flex-col gap-1.5">
             <p className="text-sm font-medium">Apply the new amount to</p>
@@ -118,7 +157,9 @@ function BudgetForm({ l, b }: { l: Ledger; b?: Budget }) {
         <Toggle label="Weekend payday moves to Friday" hint="If payday falls on Saturday or Sunday, the period starts on the Friday before." checked={toFriday} onChange={setToFriday} />
       </Card>
 
-      <Card className="flex flex-col gap-3">
+      {isGoal ? (
+        <p className="px-1 text-xs text-muted">A goal always carries over: what you save keeps adding up. Other budgets can send their leftovers here with “Move to a budget”.</p>
+      ) : <Card className="flex flex-col gap-3">
         <p className="text-sm font-medium">At the end of each period</p>
         <Segmented label="At the end of each period" value={endRule} onChange={setEndRule}
           options={[{ value: 'carry', label: 'Carry over' }, { value: 'move', label: 'Move to a budget' }]} />
@@ -138,11 +179,11 @@ function BudgetForm({ l, b }: { l: Ledger; b?: Budget }) {
             </Field>
           ) : <p className="text-sm text-muted">Create another budget first, for example Savings.</p>
         ) : null}
-      </Card>
+      </Card>}
 
       {b && input ? <CurrentNote l={l} b={b} /> : null}
       <ErrorText>{error}</ErrorText>
-      <PillButton type="submit" block disabled={busy}>{busy ? 'Saving…' : b ? 'Save changes' : 'Create budget'}</PillButton>
+      <PillButton type="submit" block disabled={busy}>{busy ? 'Saving…' : b ? 'Save changes' : isGoal ? 'Create goal' : 'Create budget'}</PillButton>
       {b && isOwner(l, b.id) ? (
         <Link to={`/budgets/${b.id}/archive`} className="text-center text-sm font-medium text-danger-strong underline">Archive this budget</Link>
       ) : null}

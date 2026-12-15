@@ -18,6 +18,9 @@ export type BudgetDraft = {
   moveTo: string | null
   icon?: string | null
   color?: string | null
+  /** Savings goal: target and optional date; null for a spending budget. A goal always carries over. */
+  goalAmount?: number | null
+  goalDate?: string | null
 }
 
 export async function createBudget(d: BudgetDraft): Promise<string> {
@@ -29,8 +32,8 @@ export async function createBudget(d: BudgetDraft): Promise<string> {
   const id = newId()
   const budget: Budget = {
     id, owner_id: me, category_id: d.categoryId, name: d.name.trim(), icon: d.icon ?? null, color: d.color ?? null,
-    first_period_start: first, end_rule: d.endRule, move_to_budget_id: d.endRule === 'move' ? d.moveTo : null,
-    archived_at: null, updated_at: ts,
+    first_period_start: first, end_rule: d.goalAmount ? 'carry' : d.endRule, move_to_budget_id: d.endRule === 'move' && !d.goalAmount ? d.moveTo : null,
+    archived_at: null, updated_at: ts, goal_amount: d.goalAmount ?? null, goal_date: d.goalAmount ? d.goalDate ?? null : null,
   }
   const payday: BudgetPayday = { id: newId(), budget_id: id, effective_from: first, payday_day: d.paydayDay, to_friday: d.toFriday, deleted_at: null, updated_at: ts }
   const amount: BudgetAmount = { id: newId(), budget_id: id, period_start: first, amount: d.amount, scope: 'onward', deleted_at: null, updated_at: ts }
@@ -55,13 +58,15 @@ export function currentRule(l: Ledger, budgetId: string): PaydayRule | null {
 export async function updateBudget(l: Ledger, b: Budget, d: BudgetDraft, scope: AmountScope): Promise<void> {
   const ts = stamp()
   const entries: PushEntry[] = []
+  const goal = d.goalAmount === undefined ? b.goal_amount ?? null : d.goalAmount
   const next: Budget = {
-    ...b, name: d.name.trim(), category_id: d.categoryId, end_rule: d.endRule,
-    move_to_budget_id: d.endRule === 'move' ? d.moveTo : null, updated_at: ts,
+    ...b, name: d.name.trim(), category_id: d.categoryId, end_rule: goal ? 'carry' : d.endRule,
+    move_to_budget_id: d.endRule === 'move' && !goal ? d.moveTo : null, updated_at: ts,
     icon: d.icon === undefined ? b.icon : d.icon, color: d.color === undefined ? b.color : d.color,
+    goal_amount: goal, goal_date: goal ? (d.goalDate === undefined ? b.goal_date ?? null : d.goalDate) : null,
   }
   if (next.name !== b.name || next.category_id !== b.category_id || next.end_rule !== b.end_rule || next.move_to_budget_id !== b.move_to_budget_id
-    || next.icon !== b.icon || next.color !== b.color) {
+    || next.icon !== b.icon || next.color !== b.color || next.goal_amount !== (b.goal_amount ?? null) || next.goal_date !== (b.goal_date ?? null)) {
     entries.push({ table: 'budgets', row: next })
   }
 
