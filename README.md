@@ -1,11 +1,112 @@
-# Pockéd
-
-Payday budgets for you and your household: a private, installable web app (PWA) on GitHub Pages, backed by Supabase.
+<p align="center"><img src="public/favicon.svg" alt="Pockéd logo" width="96" height="96"></p>
+<h1 align="center">Pockéd</h1>
+<p align="center"><strong>Payday budgets for you and your household.</strong><br>
+A private, installable web app (PWA) on GitHub Pages, backed by Supabase.</p>
+<p align="center">
+  <a href="https://github.com/alfandysurya/pocked/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/alfandysurya/pocked/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
+  <img alt="Node 22" src="https://img.shields.io/badge/node-22-339933">
+</p>
+<p align="center"><a href="#quick-start">Quick start</a> · <a href="#setup">Setup</a> · <a href="#deploy-your-own">Deploy your own</a> · <a href="#whats-built">What's built</a></p>
 
 - **Stack:** React 19, Vite, Tailwind 4, vite-plugin-pwa, Dexie, Supabase (Postgres, Auth, Realtime). Same setup as nihongo-dojo.
 - **Spec:** the PRD and the technical spec (Claude Docs) are the source of truth. This repo is at milestone **M1** (first usable release, online only).
 
-## What M0 contains
+## Quick start
+
+```bash
+git clone https://github.com/alfandysurya/pocked.git
+cd pocked
+npm ci
+npm run dev            # http://localhost:5173
+```
+
+With no Supabase settings the app opens the shell only, with no sign-in and no data. To sign in and save budgets, point
+it at a Supabase project: a local one ([below](#local-supabase)) or your own hosted one ([Deploy your own](#deploy-your-own)).
+
+## Setup
+
+### Prerequisites
+
+| Tool | Version | Needed for |
+| --- | --- | --- |
+| [Node.js](https://nodejs.org/) and npm | 22 (what CI uses) | everything |
+| [Docker](https://docs.docker.com/get-docker/) | any recent | only the local database and its pgTAP tests |
+| A [Supabase](https://supabase.com) account | free tier | only to deploy your own copy |
+
+The Supabase CLI is a dev dependency, so `npm ci` installs it; there is nothing to install globally.
+
+### Configure
+
+Copy [`.env.example`](.env.example) to `.env.local` and fill in what you need. `.env.local` is git-ignored.
+
+| Variable | What it is | Without it |
+| --- | --- | --- |
+| `VITE_SUPABASE_URL` | Supabase API URL, e.g. `http://127.0.0.1:54321` locally or `https://<ref>.supabase.co` | shell only, no sign-in |
+| `VITE_SUPABASE_ANON_KEY` | Supabase anon (publishable) key. Public by design: row level security and the allowlist protect the data | shell only, no sign-in |
+| `VITE_GOOGLE_AUTH` | `true` shows the Google sign-in button | email sign-in only |
+
+### Run and check
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | dev server at http://localhost:5173 |
+| `npm test` | unit tests (Vitest), including the MCP server tests |
+| `npm run lint` | oxlint |
+| `npm run typecheck` | TypeScript, no output |
+| `npm run build` | production build in `dist/` |
+| `npm run preview` | serve the built `dist/` |
+
+CI runs `npm ci`, lint, typecheck, test and build on every pull request, plus the database tests below.
+
+### Local Supabase
+
+Needs Docker running.
+
+```bash
+npm run db:start       # starts Postgres, Auth, the API and Mailpit; applies migrations
+npm run db:test        # pgTAP tests in supabase/tests
+npm run db:reset       # wipe the local database and apply the migrations again
+npx supabase status -o env   # copy API_URL and ANON_KEY into .env.local:
+# VITE_SUPABASE_URL=http://127.0.0.1:54321
+# VITE_SUPABASE_ANON_KEY=...
+```
+
+Allow yourself to sign in by adding your email to the allowlist (Studio is not started, so use `psql`):
+
+```bash
+psql postgresql://postgres:postgres@127.0.0.1:54322/postgres \
+  -c "insert into public.allowed_emails (email) values ('you@example.com');"
+```
+
+Then restart `npm run dev`, sign in with that email, and read the sign-in email at http://127.0.0.1:54324 (Mailpit).
+
+## Deploy your own
+
+Do this once, in order, in your own fork of this repository. It puts the app on GitHub Pages and the database on a
+hosted Supabase project.
+
+1. **Pages.** Repository Settings > Pages > Source: **GitHub Actions**.
+2. **Supabase project.** Create a free project at supabase.com (region Singapore is closest). Keep the database password.
+3. **Secrets for migrations.** Repository Settings > Secrets and variables > Actions > Secrets:
+   - `SUPABASE_PROJECT_REF`: the project ref (the `xxxx` in `https://xxxx.supabase.co`)
+   - `SUPABASE_DB_PASSWORD`: the database password
+   - `SUPABASE_ACCESS_TOKEN`: a personal token from supabase.com/dashboard/account/tokens
+   Then Actions > **Apply database migrations** > Run workflow.
+4. **First allowed email.** Supabase SQL editor: `insert into public.allowed_emails (email) values ('you@example.com');` (never in the repo).
+5. **Auth settings.** The migrations workflow also sets the Site URL, Redirect URLs and 6-digit code length through the Management API (the token needs auth config and project admin permissions). On the free tier with Supabase's built-in mailer the email template can't be changed, so the email carries a sign-in link, which the app accepts; once custom SMTP is set up (Authentication > Emails > SMTP), the same workflow switches the email to the code. The built-in mailer only sends to members of your Supabase organisation, so invited household members need custom SMTP.
+6. **Google (optional, can come later).** Google Cloud Console > APIs & Services > Credentials > Create OAuth client (Web). Authorized redirect URI: `https://<ref>.supabase.co/auth/v1/callback`. Paste the client id and secret in Supabase Authentication > Providers > Google.
+7. **Repository variables.** Settings > Secrets and variables > Actions > Variables:
+   - `VITE_SUPABASE_URL` = `https://<ref>.supabase.co`
+   - `VITE_SUPABASE_ANON_KEY` = the anon (publishable) key from Project Settings > API. Public by design: RLS and the allowlist protect the data.
+   - `VITE_GOOGLE_AUTH` = `true` once step 6 is done (hides the Google button until then)
+   Then Actions > **Deploy to GitHub Pages** > Run workflow.
+
+Realtime for the synced tables is switched on by migration 0004. The free tier pauses after 7 idle days; resume it from the Supabase dashboard.
+
+## What's built
+
+### M0: foundations
 
 | Area | Where |
 | --- | --- |
@@ -17,7 +118,7 @@ Payday budgets for you and your household: a private, installable web app (PWA) 
 | pgTAP tests: isolation, privileges, triggers, periods and carries, sync and invites | `supabase/tests` |
 | CI (lint, typecheck, unit tests, build, pgTAP), Pages deploy, manual migrations | `.github/workflows` |
 
-## What M1 adds
+### M1: first usable release
 
 | Area | Where |
 | --- | --- |
@@ -61,41 +162,6 @@ for the signed-in person. Tools: `get_budget_summary`, `list_budgets`, `list_tra
   Claude (`https://<project-ref>.supabase.co/functions/v1/mcp`).
 - Tests: `supabase/functions/mcp/server.test.ts` (Vitest, fake database).
 
-## Local development
+## License
 
-```bash
-npm install
-npm run dev            # open shell, no sign-in (no Supabase env vars)
-```
-
-With a local Supabase (needs Docker):
-
-```bash
-npm run db:start       # starts Postgres, Auth, the API and Mailpit; applies migrations
-npm run db:test        # pgTAP tests
-npx supabase status -o env   # copy API_URL and ANON_KEY into .env.local:
-# VITE_SUPABASE_URL=http://127.0.0.1:54321
-# VITE_SUPABASE_ANON_KEY=...
-```
-
-Allow yourself locally with `insert into public.allowed_emails (email) values ('you@example.com');` (Studio or `psql`), sign in with your email, and read the code at http://127.0.0.1:54324 (Mailpit).
-
-## One-time setup (owner)
-
-1. **Pages.** Repository Settings > Pages > Source: **GitHub Actions**.
-2. **Supabase project.** Create a free project at supabase.com (region Singapore is closest). Keep the database password.
-3. **Secrets for migrations.** Repository Settings > Secrets and variables > Actions > Secrets:
-   - `SUPABASE_PROJECT_REF`: the project ref (the `xxxx` in `https://xxxx.supabase.co`)
-   - `SUPABASE_DB_PASSWORD`: the database password
-   - `SUPABASE_ACCESS_TOKEN`: a personal token from supabase.com/dashboard/account/tokens
-   Then Actions > **Apply database migrations** > Run workflow.
-4. **First allowed email.** Supabase SQL editor: `insert into public.allowed_emails (email) values ('you@example.com');` (never in the repo).
-5. **Auth settings.** The migrations workflow also sets the Site URL, Redirect URLs and 6-digit code length through the Management API (the token needs auth config and project admin permissions). On the free tier with Supabase's built-in mailer the email template can't be changed, so the email carries a sign-in link, which the app accepts; once custom SMTP is set up (Authentication > Emails > SMTP), the same workflow switches the email to the code. The built-in mailer only sends to members of your Supabase organisation, so invited household members need custom SMTP.
-6. **Google (optional, can come later).** Google Cloud Console > APIs & Services > Credentials > Create OAuth client (Web). Authorized redirect URI: `https://<ref>.supabase.co/auth/v1/callback`. Paste the client id and secret in Supabase Authentication > Providers > Google.
-7. **Repository variables.** Settings > Secrets and variables > Actions > Variables:
-   - `VITE_SUPABASE_URL` = `https://<ref>.supabase.co`
-   - `VITE_SUPABASE_ANON_KEY` = the anon (publishable) key from Project Settings > API. Public by design: RLS and the allowlist protect the data.
-   - `VITE_GOOGLE_AUTH` = `true` once step 7 is done (hides the Google button until then)
-   Then Actions > **Deploy to GitHub Pages** > Run workflow.
-
-Realtime for the synced tables is switched on by migration 0004. The free tier pauses after 7 idle days; resume it from the Supabase dashboard.
+[MIT](LICENSE)
