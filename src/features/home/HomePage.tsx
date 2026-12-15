@@ -5,7 +5,7 @@ import { Logo } from '../../ui/Logo'
 import { Avatar } from '../../ui/Avatar'
 import { PillLink, useAction } from '../../ui/forms'
 import { formatIdr } from '../../domain/money'
-import { summarise, type PeriodSummary } from '../../domain/summary'
+import { summarise, summariseOffset, type PeriodSummary } from '../../domain/summary'
 import { today } from '../../data/session'
 import { supabaseConfigured } from '../../data/supabase'
 import { useLedger, type Ledger } from '../../data/hooks'
@@ -66,11 +66,17 @@ export function SyncStatus() {
 
 function Budgets({ l }: { l: Ledger }) {
   const [day] = useState(today)
+  // 0 = the current period; -1, -2 … step back one period at a time, per budget, like the budget page.
+  const [offset, setOffset] = useState(0)
   const active = l.budgets.filter((b) => !b.archived_at)
-  const rows = active.map((b) => {
+  const all = active.map((b) => {
     const input = l.inputs.get(b.id)
-    return { b, s: input ? summarise(input, day) : null }
+    const s = input ? (offset === 0 ? summarise(input, day) : summariseOffset(input, day, offset)) : null
+    // A budget that did not exist yet in that period drops out of the past view.
+    return { b, s, existed: !s || s.period.end >= b.first_period_start }
   })
+  const rows = all.filter((r) => r.existed)
+  const canGoBack = all.some((r) => r.s && r.s.period.start > r.b.first_period_start)
   const ready = rows.map((r) => r.s).filter((s): s is PeriodSummary => s !== null)
   const total = ready.reduce((n, s) => n + s.remainder, 0)
   const topups = ready.reduce((n, s) => n + s.topups, 0)
@@ -88,20 +94,28 @@ function Budgets({ l }: { l: Ledger }) {
       <InviteCards l={l} />
       <UnallocatedBanner l={l} />
       <Card>
-        <div className="flex items-start justify-between gap-3">
-          <p className="text-sm text-muted">Remaining this period</p>
-          {first && last ? <PeriodChip start={first} end={last} note={starts.size > 1 || ends.size > 1 ? 'budget periods differ' : undefined} /> : null}
+        <div className="-mx-2 -mt-1 mb-2 flex items-center justify-between gap-2">
+          <button type="button" aria-label="Previous period" disabled={!canGoBack} onClick={() => setOffset(offset - 1)} className="pk-press grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-track disabled:opacity-30">‹</button>
+          {first && last ? (
+            <button type="button" onClick={() => setOffset(0)} disabled={offset === 0} aria-label={offset === 0 ? undefined : 'Back to this period'} className="min-w-0 rounded-full disabled:cursor-default">
+              <PeriodChip start={first} end={last} note={starts.size > 1 || ends.size > 1 ? 'budget periods differ' : offset === 0 ? 'now' : undefined} />
+            </button>
+          ) : <span />}
+          <button type="button" aria-label="Next period" disabled={offset >= 0} onClick={() => setOffset(offset + 1)} className="pk-press grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-track disabled:opacity-30">›</button>
         </div>
+        <p className="text-sm text-muted">{offset === 0 ? 'Remaining this period' : 'Remaining at the end of that period'}</p>
         <p className={`amount mt-2 text-4xl font-semibold ${total < 0 ? 'text-danger-strong' : ''}`}><AnimatedAmount value={total} /></p>
         <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
           <div><p className="text-muted">Top-ups</p><p className="amount font-medium text-lime-strong">{formatIdr(topups)}</p></div>
           <div><p className="text-muted">Spent</p><p className="amount font-medium">{formatIdr(spent)}</p></div>
         </div>
-        <div className="mt-4 flex flex-wrap gap-2">
+        {offset !== 0 ? (
+          <button type="button" onClick={() => setOffset(0)} className="mt-4 text-sm font-medium underline">Back to this period</button>
+        ) : <div className="mt-4 flex flex-wrap gap-2">
           <PillLink to="/tx/new?type=expense" variant="primary">Add expense</PillLink>
           <PillLink to="/tx/new?type=topup">Add top-up</PillLink>
           {active.length > 1 ? <PillLink to="/tx/new?type=move">Move money</PillLink> : null}
-        </div>
+        </div>}
       </Card>
 
       <div className="flex items-center justify-between">
