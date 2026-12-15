@@ -13,7 +13,7 @@ import { changePct, dashboardReport, formatShare as pctText, trend, type Dashboa
 import { today } from '../../data/session'
 import { useLedger, type Ledger } from '../../data/hooks'
 import { PeriodChip } from '../budgets/parts'
-import { BudgetBars, BudgetBarsLegend, ChartCard, COLORS, DailyChart, DataTable, HBarChart, TrendChart, shortDay, type TrendDatum } from './charts'
+import { BudgetBars, BudgetBarsLegend, ChartCard, DailyChart, DataTable, HBarChart, TrendChart, shortDay, type TrendDatum } from './charts'
 import { canExport, filterName, personName, reportSource } from './source'
 
 
@@ -164,7 +164,7 @@ function PeriodView({ l, r, prev, hasPrev }: { l: Ledger; r: DashboardReport; pr
         <ChartCard title="Spend by category" subtitle="Expenses grouped by expense category"
           table={<DataTable caption="Spend by category" numeric={[1, 2]} head={['Category', 'Spent', 'Share']}
             rows={r.byExpenseCategory.map((c) => ({ key: c.id ?? 'none', cells: [c.label, formatIdr(c.amount), pctText(c.share)] }))} />}>
-          <HBarChart data={r.byExpenseCategory} color={COLORS.lime} label="Spent" />
+          <HBarChart data={r.byExpenseCategory} color="lime" label="Spent" />
         </ChartCard>
 
         <ChartCard title="Daily spending" subtitle={r.span ? `Each day from ${formatRange(r.span.start, r.span.end)}` : undefined} className="lg:col-span-2"
@@ -176,7 +176,7 @@ function PeriodView({ l, r, prev, hasPrev }: { l: Ledger; r: DashboardReport; pr
         <ChartCard title="Top-ups by category" subtitle="Money added, grouped by top-up category"
           table={<DataTable caption="Top-ups by category" numeric={[1, 2]} head={['Category', 'Top-ups', 'Share']}
             rows={r.byTopupCategory.map((c) => ({ key: c.id ?? 'none', cells: [c.label, formatIdr(c.amount), pctText(c.share)] }))} />}>
-          <HBarChart data={r.byTopupCategory} color={COLORS.orange} label="Top-ups" />
+          <HBarChart data={r.byTopupCategory} color="orange" label="Top-ups" />
         </ChartCard>
 
         <ChartCard title="By budget category" subtitle="Budgets grouped by their category, such as Needs and Wants"
@@ -189,7 +189,7 @@ function PeriodView({ l, r, prev, hasPrev }: { l: Ledger; r: DashboardReport; pr
           <ChartCard key={g.budgetId} title={`Spend by member · ${g.label}`} subtitle="Expenses each member logged in this shared budget"
             table={<DataTable caption={`Spend by member in ${g.label}`} numeric={[1, 2]} head={['Member', 'Spent', 'Share']}
               rows={g.rows.map((m) => ({ key: m.userId, cells: [m.userId === l.me ? `${m.name} (you)` : m.name, formatIdr(m.amount), pctText(m.share)] }))} />}>
-            <HBarChart data={g.rows.map((m) => ({ label: m.userId === l.me ? `${m.name} (you)` : m.name, amount: m.amount }))} color={COLORS.lime} label="Spent" />
+            <HBarChart data={g.rows.map((m) => ({ label: m.userId === l.me ? `${m.name} (you)` : m.name, amount: m.amount }))} color="lime" label="Spent" />
           </ChartCard>
         ))}
       </div>

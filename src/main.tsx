@@ -5,6 +5,7 @@ import '@fontsource/plus-jakarta-sans/500.css'
 import '@fontsource/plus-jakarta-sans/600.css'
 import './index.css'
 import { App } from './App'
+import { initTheme } from './app/theme'
 import { registerSW } from 'virtual:pwa-register'
 
 // Load new versions as soon as they are deployed. (From M1 the reload waits until no form is dirty.)
@@ -19,6 +20,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     },
   })
 }
+
+initTheme()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -42,7 +42,7 @@ export function SharedBadge({ l, budgetId }: { l: Ledger; budgetId: string }) {
   return (
     <span role="img" aria-label={label} title={label} className="flex shrink-0 items-center">
       {shown.map((m, i) => (
-        <span key={m.user_id} aria-hidden className={`grid h-8 w-8 place-items-center rounded-full border-2 border-surface text-[11px] font-semibold ${['bg-yellow', 'bg-orange', 'bg-lime'][i % 3]} ${i ? '-ml-2' : ''}`}>
+        <span key={m.user_id} aria-hidden className={`grid h-8 w-8 place-items-center rounded-full border-2 border-surface text-[11px] font-semibold text-ink ${['bg-yellow', 'bg-orange', 'bg-lime'][i % 3]} ${i ? '-ml-2' : ''}`}>
           {initials(l, m.user_id)}
         </span>
       ))}

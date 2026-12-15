@@ -14,6 +14,8 @@
   --color-danger: var(--danger);
   --color-danger-strong: var(--danger-strong);
   --color-track: var(--track);
+  --color-on-text: var(--on-text);
+  --color-ink: #161616; /* text and icons on lime, yellow and orange fills, in both themes */
   --radius-card: var(--radius-card);
   --radius-input: var(--radius-input);
   --font-ui: var(--font-ui);
@@ -63,9 +65,18 @@ body {
 /* Gaussian glow under a bar: a blurred copy of the fill */
 .pk-bar-glow { position: absolute; inset: 0; filter: blur(7px); opacity: 0.55; transform: translateY(3px); pointer-events: none; }
 /* Frosted track */
-/* Frosted glass for the floating phone tab bar: translucent surface + Gaussian blur of what scrolls underneath. */
-.pk-glass { background: color-mix(in srgb, var(--color-surface) 78%, transparent); backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6); clip-path: inset(0 round 9999px); transform: translateZ(0); }
-.pk-frost { background: rgb(237 237 232 / 0.75); backdrop-filter: blur(12px) saturate(1.4); -webkit-backdrop-filter: blur(12px) saturate(1.4); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.06); }
+/* Floating phone tab bar: a 24px-corner card that narrows into a pill (48px tall, so 24px is already round).
+   The frosted layer is clipped with clip-path to the same corners: Safari otherwise drops the rounded clip of a
+   backdrop blur while it resizes and shows sharp corners. */
+.pk-tabbar { border-radius: 24px; transition: left 300ms var(--ease-out-soft), right 300ms var(--ease-out-soft), max-width 300ms var(--ease-out-soft); }
+.pk-tabbar > .pk-glass { border-radius: 24px; clip-path: inset(0 round 24px); }
+.pk-glass { border-radius: var(--pk-bar-r); clip-path: inset(0 round var(--pk-bar-r)); }
+.pk-glass { background: color-mix(in srgb, var(--color-surface) 78%, transparent); backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6); transform: translateZ(0); }
+@keyframes pk-pop { from { opacity: 0; transform: translateY(8px) scale(0.92); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+.pk-pop { transform-origin: bottom right; animation: pk-pop 260ms var(--ease-spring) both; }
+.pk-pop > * { animation: pk-rise 300ms var(--ease-out-soft) both; }
+.pk-pop > :nth-child(2) { animation-delay: 40ms; } .pk-pop > :nth-child(3) { animation-delay: 80ms; }
+.pk-frost { background: color-mix(in srgb, var(--track) 75%, transparent); backdrop-filter: blur(12px) saturate(1.4); -webkit-backdrop-filter: blur(12px) saturate(1.4); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.06); }
 
 /* Recharts bars: grow with the spring, glow with an SVG Gaussian blur (#pk-glow) */
 .pk-hbars .recharts-bar-rectangle path { transform-box: fill-box; transform-origin: left center; animation: pk-svg-grow-x var(--spring-dur) var(--ease-spring) both; animation-delay: calc(var(--i, 0) * 55ms + 80ms); filter: url(#pk-glow); }
@@ -132,7 +143,7 @@ body {
 .pk-press { transition: transform 180ms var(--ease-out-soft), box-shadow 180ms ease; }
 .pk-press:active:not(:disabled) { transform: scale(0.97); }
 .pk-lift { transition: transform 260ms var(--ease-spring), box-shadow 260ms ease, border-color 200ms ease; }
-@media (hover: hover) { .pk-lift:hover { transform: translateY(-2px); box-shadow: 0 10px 30px -12px rgb(22 22 22 / 0.18); } }
+@media (hover: hover) { .pk-lift:hover { transform: translateY(-2px); box-shadow: 0 10px 30px -12px rgb(var(--shadow) / 0.18); } }
 .pk-lift:active { transform: scale(0.985); }
 /* The glow keeps its own blur and offset while it grows */
 @keyframes pk-grow-glow { from { transform: translateY(3px) scaleX(0); opacity: 0; } to { transform: translateY(3px) scaleX(1); opacity: 0.55; } }

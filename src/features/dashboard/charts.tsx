@@ -6,11 +6,19 @@ import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Too
 import { Card } from '../../ui/Card'
 import { formatIdr } from '../../domain/money'
 import { formatRange } from '../../domain/dates'
+import { useTheme } from '../../app/theme'
 
-export const COLORS = {
+const LIGHT = {
   lime: '#A3D14A', orange: '#F6A55B', track: '#EDEDE8', danger: '#E5484D',
   text: '#161616', muted: '#6F6F69', grid: '#E7E7E2', axis: '#C9C9C3',
 }
+const DARK: typeof LIGHT = {
+  lime: '#A3D14A', orange: '#F0A05A', track: '#2A2A27', danger: '#F0575C',
+  text: '#F2F2EF', muted: '#A5A59E', grid: '#2D2D2A', axis: '#45453F',
+}
+/** Chart colours for the theme on screen (SVG attributes can't read CSS variables everywhere). Components that use
+ *  them call useTheme() so they redraw when the theme changes. */
+export const COLORS: typeof LIGHT = new Proxy(LIGHT, { get: (_t, k: keyof typeof LIGHT) => (document.documentElement.dataset.theme === 'dark' ? DARK : LIGHT)[k] })
 
 const compact = new Intl.NumberFormat('id-ID', { notation: 'compact', maximumFractionDigits: 1 })
 /** Axis ticks: "1,5 jt". */
@@ -93,7 +101,9 @@ function TooltipBox({ title, rows }: { title: string; rows: { label: string; val
 const tick = { fill: COLORS.muted, fontSize: 12 }
 
 /** Horizontal bars, one series (nominal categories all take the same hue); value at the bar end. */
-export function HBarChart({ data, color, label }: { data: { label: string; amount: number }[]; color: string; label: string }) {
+export function HBarChart({ data, color, label }: { data: { label: string; amount: number }[]; color: 'lime' | 'orange'; label: string }) {
+  useTheme()
+  const fill = COLORS[color]
   if (!data.length) return <p className="text-sm text-muted">Nothing in this period.</p>
   const height = data.length * 36 + 8
   return (
@@ -104,8 +114,8 @@ export function HBarChart({ data, color, label }: { data: { label: string; amoun
           <YAxis type="category" dataKey="label" width={120} tick={tick} tickLine={false} axisLine={{ stroke: COLORS.axis }} interval={0} />
           <Tooltip cursor={{ fill: COLORS.track, opacity: 0.5 }} isAnimationActive={false}
             content={({ active, payload }) => active && payload?.length
-              ? <TooltipBox title={String(payload[0].payload.label)} rows={[{ label, value: formatIdr(Number(payload[0].value)), color }]} /> : null} />
-          <Bar dataKey="amount" fill={color} radius={[0, 4, 4, 0]} maxBarSize={20} isAnimationActive={false}>
+              ? <TooltipBox title={String(payload[0].payload.label)} rows={[{ label, value: formatIdr(Number(payload[0].value)), color: fill }]} /> : null} />
+          <Bar dataKey="amount" fill={fill} radius={[0, 4, 4, 0]} maxBarSize={20} isAnimationActive={false}>
             <LabelList dataKey="amount" position="right" formatter={(v: unknown) => formatIdr(Number(v))} style={{ fill: COLORS.text, fontSize: 12, fontWeight: 600 }} />
           </Bar>
         </BarChart>
@@ -116,6 +126,7 @@ export function HBarChart({ data, color, label }: { data: { label: string; amoun
 
 /** Spending per day; the peak day is labelled, the rest are in the tooltip and the table. */
 export function DailyChart({ data }: { data: { date: string; amount: number }[] }) {
+  useTheme()
   const peak = data.reduce((m, d, i) => (d.amount > (data[m]?.amount ?? 0) ? i : m), 0)
   const total = data.reduce((n, d) => n + d.amount, 0)
   if (!total) return <p className="text-sm text-muted">Nothing spent in this period.</p>
@@ -199,6 +210,7 @@ export type TrendDatum = { key: string; start: string; end: string; within: numb
 
 /** Last six periods: each column is what was available, lime up to what was spent, danger past it. */
 export function TrendChart({ data }: { data: TrendDatum[] }) {
+  useTheme()
   const label = (d: TrendDatum) => (d.start ? formatRange(d.start, d.end) : '')
   const rows = data.map((d) => ({ ...d, name: d.start ? shortDay(d.start) : '' }))
   const ticks = niceTicks(Math.max(...data.map((d) => Math.max(d.available, d.spent))))

@@ -6,10 +6,10 @@ export const COLORS = [
   { key: 'lime', label: 'Lime', css: 'var(--lime)' },
   { key: 'yellow', label: 'Yellow', css: 'var(--yellow)' },
   { key: 'orange', label: 'Orange', css: 'var(--orange)' },
-  { key: 'lime-light', label: 'Light lime', css: 'color-mix(in srgb, var(--lime) 45%, white)' },
-  { key: 'yellow-light', label: 'Light yellow', css: 'color-mix(in srgb, var(--yellow) 45%, white)' },
-  { key: 'orange-light', label: 'Light orange', css: 'color-mix(in srgb, var(--orange) 45%, white)' },
-  { key: 'stone', label: 'Stone', css: 'color-mix(in srgb, var(--text-muted) 35%, white)' },
+  { key: 'lime-light', label: 'Light lime', css: 'color-mix(in srgb, var(--lime) 45%, var(--mix-light))' },
+  { key: 'yellow-light', label: 'Light yellow', css: 'color-mix(in srgb, var(--yellow) 45%, var(--mix-light))' },
+  { key: 'orange-light', label: 'Light orange', css: 'color-mix(in srgb, var(--orange) 45%, var(--mix-light))' },
+  { key: 'stone', label: 'Stone', css: 'color-mix(in srgb, var(--text-muted) 35%, var(--mix-light))' },
 ] as const
 export type ColorKey = (typeof COLORS)[number]['key']
 
@@ -24,7 +24,7 @@ export const BUDGET_ICONS = ['🛒', '🍜', '🏠', '💡', '🚗', '🎓', '�
 export function BudgetIcon({ icon, color, name, index = 0, size = 40 }: { icon: string | null; color: string | null; name: string; index?: number; size?: number }) {
   const style: CSSProperties = { background: colorCss(color, index), width: size, height: size, fontSize: size * 0.48 }
   return (
-    <span aria-hidden className="grid shrink-0 place-items-center rounded-full font-semibold text-text" style={style}>
+    <span aria-hidden className="grid shrink-0 place-items-center rounded-full font-semibold text-ink" style={style}>
       {icon || name.trim().slice(0, 1).toUpperCase() || '·'}
     </span>
   )
@@ -53,7 +53,7 @@ export function IconPicker({ label, value, onChange }: { label: string; value: s
   return (
     <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
       <button type="button" role="radio" aria-checked={value === null} onClick={() => onChange(null)}
-        className={`grid h-11 min-w-11 place-items-center rounded-full border px-3 text-xs font-medium ${value === null ? 'border-text bg-text text-white' : 'border-border bg-surface'}`}>
+        className={`grid h-11 min-w-11 place-items-center rounded-full border px-3 text-xs font-medium ${value === null ? 'border-text bg-text text-on-text' : 'border-border bg-surface'}`}>
         None
       </button>
       {BUDGET_ICONS.map((i) => (

@@ -12,9 +12,31 @@
   --danger: #E5484D;
   --danger-strong: #C62F35;
   --track: #EDEDE8;       /* empty part of progress bars */
+  --on-text: #FFFFFF;     /* text on primary (text-coloured) buttons and pills */
+  --mix-light: #FFFFFF;   /* what the light palette colours are mixed with */
+  --shadow: 22 22 22;
 
   --radius-card: 20px;
   --radius-input: 12px;
 
   --font-ui: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+/* Dark theme: warm near-black canvas, raised surfaces a step lighter, the same lime. Lime and danger text are
+   lightened to keep 4.5:1 on the dark surfaces. Set by src/app/theme.ts (and index.html before first paint). */
+:root[data-theme='dark'] {
+  --canvas: #0E0E0D;
+  --surface: #1A1A18;
+  --border: #2D2D2A;
+  --text: #F2F2EF;
+  --text-muted: #A5A59E;
+  --lime: #A3D14A;
+  --lime-strong: #B9E070;
+  --yellow: #E6D84A;
+  --orange: #F0A05A;
+  --danger: #F0575C;
+  --danger-strong: #FF7A7E;
+  --track: #2A2A27;
+  --on-text: #161616;
+  --shadow: 0 0 0;
 }
