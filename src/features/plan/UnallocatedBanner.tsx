@@ -17,8 +17,8 @@ export function UnallocatedBanner({ l }: { l: Ledger }) {
   if (!plan.income || gap === 0 || dismissed === key) return null
   const over = gap < 0
   return (
-    <div className={`flex items-center gap-1 rounded-card border py-2 pr-2 pl-4 ${over ? 'border-danger/40 bg-danger/10' : 'border-yellow bg-yellow/30'}`}>
-      <Link to="/plan" className="flex min-w-0 flex-1 items-center justify-between gap-3 py-2">
+    <div className={`relative rounded-card border ${over ? 'border-danger/40 bg-danger/10' : 'border-yellow bg-yellow/30'}`}>
+      <Link to="/plan" className="flex min-w-0 items-center justify-between gap-3 rounded-card p-4 pr-14">
         <span>
           <span className={`amount block font-semibold ${over ? 'text-danger-strong' : ''}`}>{over ? `Over-allocated by ${formatIdr(-gap)}` : `Unallocated ${formatIdr(gap)}`}</span>
           <span className="text-sm text-muted">{over ? 'Your budgets add up to more than your income.' : 'Some of your income has no budget yet.'}</span>
@@ -26,7 +26,9 @@ export function UnallocatedBanner({ l }: { l: Ledger }) {
         <span className="shrink-0 text-sm font-semibold underline">Open plan</span>
       </Link>
       <button type="button" aria-label="Close" title="Close until the amount or period changes" onClick={() => dismissedPref.set(key)}
-        className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-xl text-muted hover:bg-black/5 hover:text-text">×</button>
+        className="pk-press absolute top-2 right-2 grid h-9 w-9 place-items-center rounded-full bg-text/10 text-text hover:bg-text/20">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
     </div>
   )
 }
