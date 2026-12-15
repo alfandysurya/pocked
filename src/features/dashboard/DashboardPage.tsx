@@ -1,7 +1,7 @@
 // Dashboard (FR-5.2–5.4, FR-3.6) with CSV and PDF export (FR-6). State lives in the URL:
 // /dashboard?offset=0&filter=all&view=period|trend. Lazy-loaded with Recharts; the PDF code loads
 // on first export.
-import { useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Card } from '../../ui/Card'
 import { PillButton } from '../../ui/PillButton'
@@ -123,12 +123,42 @@ const ACCENTS = {
   topup: { card: { background: 'color-mix(in srgb, var(--lime) 14%, var(--surface))', borderColor: 'color-mix(in srgb, var(--lime) 45%, var(--border))' }, dot: 'bg-lime text-ink', text: 'text-lime-strong', icon: arrow('M12 5v14M19 12l-7 7-7-7') },
 }
 
+/** A tile label with an (i) button: tapping it floats a short explanation over the tile; tap anywhere to close. */
+function InfoLabel({ label, info, children }: { label: string; info: string; children?: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  useEffect(() => {
+    if (!open) return
+    const close = () => setOpen(false)
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
+    // Next tick, so the tap that opened it doesn't close it
+    const t = setTimeout(() => document.addEventListener('click', close), 0)
+    document.addEventListener('keydown', onKey)
+    return () => { clearTimeout(t); document.removeEventListener('click', close); document.removeEventListener('keydown', onKey) }
+  }, [open])
+  return (
+    <div className="relative flex items-center gap-2 text-sm text-muted">
+      {children}
+      <span>{label}</span>
+      <button type="button" aria-expanded={open} aria-controls={id} aria-label={`What is ${label}?`} onClick={() => setOpen((o) => !o)}
+        className={`-m-2 ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-full ${open ? 'text-text' : ''}`}>
+        <span aria-hidden className={`grid h-5 w-5 place-items-center rounded-full border text-[11px] font-semibold italic leading-none ${open ? 'border-text bg-text text-on-text' : 'border-current'}`}>i</span>
+      </button>
+      {open ? (
+        <p id={id} role="note" className="pk-pop absolute top-full right-0 left-0 z-20 mt-2 rounded-2xl bg-text p-3 text-xs leading-snug text-on-text shadow-xl" style={{ transformOrigin: 'top right' }}>
+          {info}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 function StatTiles({ t, prev, hasPrev }: { t: Totals; prev: Totals; hasPrev: boolean }) {
-  const tiles: { label: string; value: number; before: number; upIsGood: boolean }[] = [
-    { label: 'Amount', value: t.amount, before: prev.amount, upIsGood: true },
-    { label: 'Remaining', value: t.remainder, before: prev.remainder, upIsGood: true },
-    { label: 'Top-ups', value: t.topups, before: prev.topups, upIsGood: true },
-    { label: 'Spent', value: t.spent, before: prev.spent, upIsGood: false },
+  const tiles: { label: string; value: number; before: number; upIsGood: boolean; info: string }[] = [
+    { label: 'Budgeted', value: t.amount, before: prev.amount, upIsGood: true, info: 'The amounts you set for your budgets and goals this period, before carry-overs and top-ups.' },
+    { label: 'Remaining', value: t.remainder, before: prev.remainder, upIsGood: true, info: 'Budgeted + carried over from last period + top-ups − spent, plus or minus money moved between budgets.' },
+    { label: 'Top-ups', value: t.topups, before: prev.topups, upIsGood: true, info: 'Extra money you put into budgets this period, on top of what was budgeted.' },
+    { label: 'Spent', value: t.spent, before: prev.spent, upIsGood: false, info: 'All expenses recorded in these budgets this period.' },
   ]
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -137,10 +167,9 @@ function StatTiles({ t, prev, hasPrev }: { t: Totals; prev: Totals; hasPrev: boo
         const tone = s.label === 'Spent' ? ACCENTS.spent : s.label === 'Top-ups' ? ACCENTS.topup : null
         return (
         <Card key={s.label} className="flex flex-col gap-1 p-4" style={tone?.card}>
-          <p className="flex items-center gap-2 text-sm text-muted">
+          <InfoLabel label={s.label} info={s.info}>
             {tone ? <span aria-hidden className={`grid h-6 w-6 place-items-center rounded-full ${tone.dot}`}>{tone.icon}</span> : null}
-            {s.label}
-          </p>
+          </InfoLabel>
           <p className={`amount text-xl font-semibold lg:text-2xl ${tone?.text ?? (s.label === 'Remaining' && s.value < 0 ? 'text-danger-strong' : '')}`}>{formatIdr(s.value)}</p>
           <Delta now={s.value} before={s.before} upIsGood={s.upIsGood} show={hasPrev} />
         </Card>
@@ -165,7 +194,7 @@ function PeriodView({ l, r, prev, hasPrev }: { l: Ledger; r: DashboardReport; pr
       <div className="grid gap-4 lg:grid-cols-2">
         <ChartCard title="Budget vs actual" subtitle="Spent against what each budget had available this period"
           table={<DataTable caption="Budget vs actual" numeric={[1, 2, 3, 4, 5]}
-            head={['Budget', 'Amount', 'Carried in', 'Top-ups', 'Spent', 'Remaining']}
+            head={['Budget', 'Budgeted', 'Carried in', 'Top-ups', 'Spent', 'Remaining']}
             rows={r.budgets.map((b) => ({
               key: b.id, danger: b.summary.remainder < 0 ? [5] : [],
               cells: [b.label, formatIdr(b.summary.amount), formatIdr(b.summary.carriedIn), formatIdr(b.summary.topups), formatIdr(b.summary.spent), formatIdr(b.summary.remainder)],
@@ -221,7 +250,7 @@ function TrendView({ src, filter, day, offset }: { src: ReportSource; filter: st
   })
   return (
     <ChartCard title="Last 6 periods" subtitle="Spent against what was available, oldest on the left"
-      table={<DataTable caption="Totals of the last 6 periods" numeric={[1, 2, 3, 4]} head={['Period', 'Amount', 'Top-ups', 'Spent', 'Remaining']}
+      table={<DataTable caption="Totals of the last 6 periods" numeric={[1, 2, 3, 4]} head={['Period', 'Budgeted', 'Top-ups', 'Spent', 'Remaining']}
         rows={points.map((p) => ({
           key: String(p.offset), danger: p.totals.remainder < 0 ? [4] : [],
           cells: [p.span ? formatRange(p.span.start, p.span.end) : '—', formatIdr(p.totals.amount), formatIdr(p.totals.topups), formatIdr(p.totals.spent), formatIdr(p.totals.remainder)],
