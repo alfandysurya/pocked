@@ -80,6 +80,8 @@ body {
 .pk-pop[data-state='closing'] { animation: pk-pop-out 200ms var(--ease-out-soft) both; }
 .pk-pop[data-state='closing'] > * { animation: none; }
 @keyframes pk-pop-out { from { opacity: 1; transform: none; filter: none; } to { opacity: 0; transform: translateY(6px) scale(0.94); filter: blur(4px); } }
+@keyframes pk-sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.pk-rise-sheet { animation: pk-sheet-up 280ms var(--ease-out-soft) both; }
 /* The veil behind the + menu: the screen blurs in when it opens and unblurs when it closes. The blur radius is a
    registered custom property, so the animation runs on it (the CSS minifier mangles backdrop-filter inside keyframes). Only the unprefixed backdrop-filter is written:
    the build adds -webkit- for Safari, and writing both made it drop the unprefixed one Chrome needs. */

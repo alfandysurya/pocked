@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card } from '../../ui/Card'
 import { Logo } from '../../ui/Logo'
+import { Avatar } from '../../ui/Avatar'
 import { PillLink, useAction } from '../../ui/forms'
 import { formatIdr } from '../../domain/money'
 import { summarise, type PeriodSummary } from '../../domain/summary'
@@ -29,7 +30,10 @@ export default function HomePage() {
           <span aria-hidden className="text-xl font-semibold tracking-tight">Pockéd</span>
         </div>
         <h1 className="sr-only text-2xl font-semibold lg:not-sr-only">Home</h1>
-        <SyncStatus />
+        <div className="flex items-center gap-3">
+          <SyncStatus />
+          {l?.me ? <Link to="/settings" aria-label="Your profile" className="pk-press rounded-full lg:hidden"><Avatar profile={l.profiles.get(l.me)} size={36} /></Link> : null}
+        </div>
       </header>
       {!supabaseConfigured ? (
         <Card>

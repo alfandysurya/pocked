@@ -80,7 +80,7 @@ function BudgetForm({ l, b }: { l: Ledger; b?: Budget }) {
         </div>
         <div className="flex flex-col gap-1.5">
           <p className="text-sm font-medium">Icon</p>
-          <IconPicker label="Icon" value={icon} onChange={setIcon} />
+          <IconPicker label="Icon" value={icon} onChange={setIcon} name={name} />
         </div>
         <div className="flex flex-col gap-1.5">
           <p className="text-sm font-medium">Colour</p>
