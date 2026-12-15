@@ -64,7 +64,7 @@ body {
 .pk-bar-glow { position: absolute; inset: 0; filter: blur(7px); opacity: 0.55; transform: translateY(3px); pointer-events: none; }
 /* Frosted track */
 /* Frosted glass for the floating phone tab bar: translucent surface + Gaussian blur of what scrolls underneath. */
-.pk-glass { background: color-mix(in srgb, var(--color-surface) 72%, transparent); backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6); }
+.pk-glass { background: color-mix(in srgb, var(--color-surface) 78%, transparent); backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6); clip-path: inset(0 round 9999px); transform: translateZ(0); }
 .pk-frost { background: rgb(237 237 232 / 0.75); backdrop-filter: blur(12px) saturate(1.4); -webkit-backdrop-filter: blur(12px) saturate(1.4); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.06); }
 
 /* Recharts bars: grow with the spring, glow with an SVG Gaussian blur (#pk-glow) */

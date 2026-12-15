@@ -65,8 +65,11 @@ export function AppShell() {
 
       {/* Phones: a floating frosted tab bar that shrinks to a pill while you scroll down, as in nihongo-dojo */}
       <nav aria-label="Main" data-compact={compact}
-        className="group pk-glass fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto max-w-lg rounded-3xl border border-border/70 shadow-[0_6px_24px_rgb(0_0_0/0.10)] transition-all duration-300 ease-[var(--ease-spring)] data-[compact=true]:inset-x-12 data-[compact=true]:max-w-sm data-[compact=true]:rounded-full lg:hidden">
-        <ul className="grid grid-cols-5">
+        className="group fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto max-w-lg rounded-full shadow-[0_1px_2px_rgb(0_0_0/0.05),0_6px_16px_-6px_rgb(0_0_0/0.14)] transition-[left,right,max-width] duration-300 ease-[var(--ease-out-soft)] data-[compact=true]:inset-x-12 data-[compact=true]:max-w-sm lg:hidden">
+        {/* The glass sits on its own clipped layer: Safari otherwise drops the rounded clip of a backdrop blur while
+            the bar resizes (sharp corners) and paints the blur's square box under the shadow. */}
+        <span aria-hidden className="pk-glass pointer-events-none absolute inset-0 rounded-full border border-border/70" />
+        <ul className="relative grid grid-cols-5">
           {TABS.map((t) => (
             <li key={t.to}>
               <NavLink to={t.to} end={t.to === '/'} aria-label={t.label}
