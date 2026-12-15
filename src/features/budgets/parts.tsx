@@ -9,6 +9,7 @@ import { achievedPct, type PeriodSummary } from '../../domain/summary'
 import { membersOf, nameOf, type Ledger } from '../../data/hooks'
 import type { Budget, Category, Transaction } from '../../data/types'
 import { BudgetIcon, colorCss, colorKey, textOn } from '../../ui/palette'
+import { categoryIcon } from '../../ui/iconCatalog'
 
 export function PeriodChip({ start, end, note }: { start: string; end: string; note?: string }) {
   return (
@@ -133,18 +134,22 @@ export function TxItem({ l, t, showBudget = true }: { l: Ledger; t: Transaction;
       : cat ? `${cat.name}${cat.archived_at ? ' (removed)' : ''}` : 'Uncategorised'
   const plus = t.type === 'topup' || t.type === 'transfer_in'
   const budget = l.byId.get(t.budget_id)?.name
-  const meta = [showBudget ? budget : null, nameOf(l, t.created_by), formatDay(t.date)].filter(Boolean).join(' · ')
+  const meta = [t.note || null, showBudget ? budget : null, nameOf(l, t.created_by)].filter(Boolean).join(' · ')
+  const icon = cat ? categoryIcon(cat) : null
   const body = (
     <div className="flex items-center gap-3 py-3">
       <span aria-hidden className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-semibold ${cat ? '' : plus ? 'bg-lime/40' : 'bg-track'}`}
         style={cat ? { background: categoryColor(l, cat), color: textOn(cat.color) ?? 'var(--color-ink)' } : undefined}>
-        {t.type.startsWith('transfer') ? '⇄' : cat?.icon ? <span className="text-lg leading-none">{cat.icon}</span> : label.slice(0, 1)}
+        {t.type.startsWith('transfer') ? '⇄' : icon ? <span className="text-lg leading-none">{icon}</span> : label.slice(0, 1)}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{t.note || label}</p>
-        <p className="truncate text-xs text-muted">{t.note ? `${label} · ` : ''}{meta}</p>
+        <p className="truncate font-medium">{label}</p>
+        <p className="truncate text-xs text-muted">{meta}</p>
       </div>
-      <p className={`amount shrink-0 font-semibold ${plus ? 'text-lime-strong' : 'text-danger-strong'}`}>{plus ? '+' : '−'}{formatIdr(t.amount)}</p>
+      <div className="shrink-0 text-right">
+        <p className={`amount font-semibold ${plus ? 'text-lime-strong' : 'text-danger-strong'}`}>{plus ? '+' : '−'}{formatIdr(t.amount)}</p>
+        <p className="text-xs text-muted">{formatDay(t.date)}</p>
+      </div>
     </div>
   )
   return <Link to={`/tx/${t.id}`} className="block rounded-input hover:bg-canvas">{body}</Link>

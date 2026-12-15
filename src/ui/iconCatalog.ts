@@ -103,13 +103,26 @@ export function searchIcons(query: string, limit = 60): IconEntry[] {
   return scored.sort((a, b) => b.s - a.s).slice(0, limit).map((x) => x.e)
 }
 
+/** Common category words whose best icon a plain word search would miss or rank low. */
+const PREFERRED: Record<string, string> = {
+  food: '🍽️', makan: '🍽️', makanan: '🍽️', transport: '🚌', transportasi: '🚌', entertainment: '🎬', hiburan: '🎬',
+  salary: '💼', gaji: '💼', income: '💵', pemasukan: '💵', bonus: '🎉', gift: '🎁', hadiah: '🎁', kado: '🎁', refund: '↩️', transfer: '🏦', health: '💊', kesehatan: '💊',
+}
+
 /** A few icons that suit a budget or category name ("Groceries" -> 🛒, "Bensin" -> ⛽). */
 export function suggestIcons(name: string, limit = 6): IconEntry[] {
   const words = norm(name).split(/[^a-z0-9]+/).filter((w) => w.length >= 3)
   const out: IconEntry[] = []
+  for (const w of words) {
+    const p = PREFERRED[w]
+    if (p && !out.some((o) => o.icon === p)) out.push(ALL_ICONS.find((e) => e.icon === p) ?? { icon: p, name: w, words: '' })
+  }
   for (const w of words) for (const e of searchIcons(w, limit)) if (!out.some((o) => o.icon === e.icon)) out.push(e)
   return out.slice(0, limit)
 }
 
 /** The catalogue's name for an icon, for labels. */
 export const iconName = (icon: string) => ALL_ICONS.find((e) => e.icon === icon)?.name ?? 'Icon'
+
+/** A category's icon: the one picked, else the one that best suits its name (null when nothing fits). */
+export const categoryIcon = (c: { icon: string | null; name: string }) => c.icon ?? suggestIcons(c.name, 1)[0]?.icon ?? null

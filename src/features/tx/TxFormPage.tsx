@@ -13,6 +13,10 @@ import { addTransaction, setTransactionDeleted, updateTransaction, type TxDraft 
 import { toast } from '../../ui/Toast'
 import { categoryColor } from '../budgets/parts'
 import { MoveForm, TransferView, TypeSwitch } from '../transfers/MoveForm'
+import { addCategory } from '../categories/actions'
+import { categoryIcon, suggestIcons } from '../../ui/iconCatalog'
+import { Sheet } from '../../ui/Sheet'
+import type { Category } from '../../data/types'
 
 type Kind = 'expense' | 'topup'
 const perm = (k: Kind): 'add_expense' | 'add_topup' => (k === 'expense' ? 'add_expense' : 'add_topup')
@@ -54,6 +58,7 @@ function TxForm({ l, t }: { l: Ledger; t?: Transaction }) {
   // Valid for the budget owner's list of this type; an archived category stays on its old record
   const keepsOld = t !== undefined && pickedCategory === t.category_id && t.budget_id === budgetId && t.type === kind
   const categoryId = pickedCategory && (cats.some((c) => c.id === pickedCategory) || keepsOld) ? pickedCategory : null
+  const [adding, setAdding] = useState(false)
   const [amount, setAmount] = useState(t ? String(t.amount) : '')
   const [date, setDate] = useState(t?.date ?? today())
   const [note, setNote] = useState(t?.note ?? '')
@@ -102,12 +107,18 @@ function TxForm({ l, t }: { l: Ledger; t?: Transaction }) {
           </div>
           <div className="flex flex-col gap-1.5">
             <p className="text-sm font-medium">{kind === 'expense' ? 'Expense category' : 'Top-up category'}</p>
-            {cats.length ? (
+            {cats.length || owner === l.me ? (
               <ChipPicker label="Category" value={categoryId} onChange={setCategoryId}
-                options={[...cats.map((c) => ({ value: c.id, label: c.name, color: categoryColor(l, c), icon: c.icon })),
-                  ...(t && categoryId && !cats.some((c) => c.id === categoryId) ? [{ value: categoryId, label: `${l.categories.find((c) => c.id === categoryId)?.name ?? 'Category'} (removed)` }] : [])]} />
+                options={[...cats.map((c) => ({ value: c.id, label: c.name, color: categoryColor(l, c), icon: categoryIcon(c) })),
+                  ...(t && categoryId && !cats.some((c) => c.id === categoryId) ? [{ value: categoryId, label: `${l.categories.find((c) => c.id === categoryId)?.name ?? 'Category'} (removed)` }] : [])]}
+                after={owner === l.me ? (
+                  <button type="button" onClick={() => setAdding(true)} aria-haspopup="dialog"
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-dashed border-border px-4 text-sm font-medium text-muted hover:bg-track hover:text-text">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
+                    New
+                  </button>
+                ) : null} />
             ) : <p className="text-sm text-muted">This list is empty.</p>}
-            {owner === l.me ? <Link to={`/settings/categories/${kind}`} className="text-xs font-medium underline">Edit categories</Link> : null}
           </div>
         </Card>
         <Card className="flex flex-col gap-4">
@@ -115,6 +126,12 @@ function TxForm({ l, t }: { l: Ledger; t?: Transaction }) {
           <Field label="Note (optional)">{(id) => <TextInput id={id} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder={kind === 'expense' ? 'Lunch with team' : 'Salary December'} />}</Field>
         </Card>
       </fieldset>
+      {adding ? <NewCategorySheet kind={kind} cats={cats} onClose={() => setAdding(false)}
+        onAdd={async (name) => {
+          const same = cats.find((c) => c.name.trim().toLowerCase() === name.toLowerCase())
+          setCategoryId(same ? same.id : await addCategory(owner, kind, name, cats.length))
+          setAdding(false)
+        }} /> : null}
       {t ? <p className="text-center text-xs text-muted">Added by {nameOf(l, t.created_by)}</p> : null}
       <ErrorText>{error}</ErrorText>
       {!readOnly ? <PillButton type="submit" block disabled={busy}>{busy ? 'Saving…' : t ? 'Save changes' : kind === 'expense' ? 'Add expense' : 'Add top-up'}</PillButton> : null}
@@ -146,5 +163,35 @@ function DeletedOrMissing({ id, l }: { id: string; l: Ledger }) {
         <PillButton disabled={busy} onClick={() => void run(async () => { await setTransactionDeleted(row, false); navigate(`/tx/${id}`, { replace: true }) })}>Restore it</PillButton>
       ) : null}
     </div>
+  )
+}
+
+/** Adds a category to the owner's list without leaving the form; the icon follows the name as it is typed. */
+function NewCategorySheet({ kind, cats, onAdd, onClose }: { kind: Kind; cats: Category[]; onAdd: (name: string) => Promise<void>; onClose: () => void }) {
+  const [name, setName] = useState('')
+  const { busy, error, setError, run } = useAction()
+  const icon = suggestIcons(name, 1)[0]?.icon
+  const save = (e: FormEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const n = name.trim()
+    if (!n) return setError('Enter a name.')
+    void run(() => onAdd(n))
+  }
+  return (
+    <Sheet title={kind === 'expense' ? 'New expense category' : 'New top-up category'} onClose={onClose}>
+      <form onSubmit={save} className="flex flex-col gap-4">
+        <div className="flex items-center gap-3 p-1">
+          <span aria-hidden key={icon ?? ''} className="pk-icon-swap grid h-12 w-12 shrink-0 place-items-center rounded-full bg-track text-2xl">
+            {icon ?? <span className="text-base font-semibold text-muted">{name.trim().slice(0, 1).toUpperCase() || '?'}</span>}
+          </span>
+          <TextInput aria-label="Category name" autoFocus maxLength={40} value={name} onChange={(e) => setName(e.target.value)}
+            placeholder={kind === 'expense' ? 'Coffee' : 'Freelance'} className="min-w-0 flex-1" />
+        </div>
+        <ErrorText>{error}</ErrorText>
+        <PillButton type="submit" block disabled={busy || !name.trim()}>{busy ? 'Adding…' : 'Add category'}</PillButton>
+        <Link to={`/settings/categories/${kind}`} className="text-center text-sm font-medium text-muted hover:text-text">Manage categories ({cats.length})</Link>
+      </form>
+    </Sheet>
   )
 }

@@ -4,6 +4,7 @@ import { Card } from '../../ui/Card'
 import { PillButton } from '../../ui/PillButton'
 import { ErrorText, PageHeader, TextInput, useAction } from '../../ui/forms'
 import { ColorPicker, IconPicker } from '../../ui/palette'
+import { categoryIcon } from '../../ui/iconCatalog'
 import { categoriesOf, useLedger, type Ledger } from '../../data/hooks'
 import type { Category, CategoryType } from '../../data/types'
 import { categoryColor, categoryColorKey } from '../budgets/parts'
@@ -119,8 +120,8 @@ function CategoryRow({ l, c, row, handle }: { l: Ledger; c: Category; row?: RowP
             </button>
           ) : null}
           <span className="flex min-w-0 flex-1 items-center gap-3">
-            {c.icon
-              ? <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-base" style={{ background: categoryColor(l, c) }}>{c.icon}</span>
+            {categoryIcon(c)
+              ? <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-base" style={{ background: categoryColor(l, c) }}>{categoryIcon(c)}</span>
               : <span aria-hidden className="mx-2 h-4 w-4 shrink-0 rounded-full border border-black/10" style={{ background: categoryColor(l, c) }} />}
             <span className={`truncate ${c.archived_at ? 'text-muted' : 'font-medium'}`}>{c.name}</span>
           </span>
@@ -138,7 +139,7 @@ function CategoryRow({ l, c, row, handle }: { l: Ledger; c: Category; row?: RowP
       )}
       {mode === 'icon' ? (
         <div className="mt-2">
-          <IconPicker label={`Icon for ${c.name}`} value={c.icon} name={c.name}
+          <IconPicker label={`Icon for ${c.name}`} value={categoryIcon(c)} name={c.name} none={false}
             onChange={(icon) => void run(async () => { await setCategoryIcon(c, icon); setMode('view') })} />
         </div>
       ) : null}
