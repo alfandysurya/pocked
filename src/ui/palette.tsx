@@ -1,7 +1,8 @@
 // Budget and category colours from the design palette (PRD: lime, yellow, orange, then their
 // lighter tints), plus a small set of budget icons. Rows store the key, so tokens can be tuned.
-import { useEffect, useId, useState, type CSSProperties } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { Sheet } from './Sheet'
 import { ICON_GROUPS, iconName, searchIcons, suggestIcons, type IconEntry } from './iconCatalog'
 
 export const COLORS = [
@@ -15,9 +16,20 @@ export const COLORS = [
 ] as const
 export type ColorKey = (typeof COLORS)[number]['key']
 
+/** A colour picked on the wheel is stored as its hex value ("#3fa9f5") instead of a palette key. */
+export const isHex = (v: string | null | undefined): v is string => !!v && /^#[0-9a-f]{6}$/i.test(v)
+
 /** CSS colour for a stored key; without one, colours rotate through the palette by position. */
-const colorOf = (key: string | null | undefined, index: number) =>
-  COLORS.find((c) => c.key === key) ?? COLORS[((index % COLORS.length) + COLORS.length) % COLORS.length]
+const colorOf = (key: string | null | undefined, index: number): { key: string; css: string } =>
+  key && isHex(key) ? { key, css: key }
+    : COLORS.find((c) => c.key === key) ?? COLORS[((index % COLORS.length) + COLORS.length) % COLORS.length]
+
+/** Text colour that reads on a picked colour: dark ink on light colours, white on dark ones. */
+export function textOn(color: string | null | undefined): string | undefined {
+  if (!isHex(color)) return undefined
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.22 ? '#161614' : '#ffffff'
+}
 
 export function colorCss(key: string | null | undefined, index = 0): string {
   return colorOf(key, index).css
@@ -31,7 +43,7 @@ export const BUDGET_ICONS = ['🛒', '🍜', '🏠', '💡', '🚗', '🎓', '�
 
 /** Round badge: the budget's icon on its colour, or its first letter. */
 export function BudgetIcon({ icon, color, name, index = 0, size = 40 }: { icon: string | null; color: string | null; name: string; index?: number; size?: number }) {
-  const style: CSSProperties = { background: colorCss(color, index), width: size, height: size, fontSize: size * 0.48 }
+  const style: CSSProperties = { background: colorCss(color, index), color: textOn(color), width: size, height: size, fontSize: size * 0.48 }
   return (
     <span aria-hidden className="grid shrink-0 place-items-center rounded-full font-semibold text-ink" style={style}>
       {icon || name.trim().slice(0, 1).toUpperCase() || '·'}
@@ -43,8 +55,10 @@ export function ColorDot({ color, index = 0, className = '' }: { color: string |
   return <span aria-hidden className={`inline-block h-3 w-3 shrink-0 rounded-full border border-black/10 ${className}`} style={{ background: colorCss(color, index) }} />
 }
 
-/** Radio swatches for the palette. */
-export function ColorPicker({ label, value, onChange }: { label: string; value: string | null; onChange: (v: ColorKey) => void }) {
+/** Radio swatches for the palette, plus a colour wheel for any other colour. */
+export function ColorPicker({ label, value, onChange }: { label: string; value: string | null; onChange: (v: string) => void }) {
+  const [wheel, setWheel] = useState(false)
+  const custom = isHex(value)
   return (
     <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
       {COLORS.map((c) => (
@@ -54,7 +68,87 @@ export function ColorPicker({ label, value, onChange }: { label: string; value: 
           <span className="h-8 w-8 rounded-full border border-black/10" style={{ background: c.css }} />
         </button>
       ))}
+      <button type="button" role="radio" aria-checked={custom} aria-label="Any colour" title="Any colour" aria-haspopup="dialog"
+        onClick={() => setWheel(true)}
+        className={`grid h-11 w-11 place-items-center rounded-full border-2 ${custom ? 'border-text' : 'border-transparent'}`}>
+        <span className="grid h-8 w-8 place-items-center rounded-full" style={{ background: WHEEL_BG }}>
+          {custom ? <span className="h-4 w-4 rounded-full border-2 border-white" style={{ background: value }} /> : null}
+        </span>
+      </button>
+      {wheel ? <WheelSheet value={custom ? value : null} onClose={() => setWheel(false)} onPick={(v) => { onChange(v); setWheel(false) }} /> : null}
     </div>
+  )
+}
+
+const WHEEL_BG = 'radial-gradient(circle closest-side, #fff, rgb(255 255 255 / 0) 100%), conic-gradient(hsl(0 100% 50%), hsl(60 100% 50%), hsl(120 100% 50%), hsl(180 100% 50%), hsl(240 100% 50%), hsl(300 100% 50%), hsl(360 100% 50%))'
+
+type Hsl = { h: number; s: number; l: number }
+
+export function hslToHex({ h, s, l }: Hsl): string {
+  const a = (s / 100) * Math.min(l / 100, 1 - l / 100)
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12
+    const c = l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))
+    return Math.round(c * 255).toString(16).padStart(2, '0')
+  }
+  return `#${f(0)}${f(8)}${f(4)}`
+}
+
+export function hexToHsl(hex: string): Hsl {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min
+  const l = (max + min) / 2
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1))
+  let h = 0
+  if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return { h: Math.round((h * 60 + 360) % 360), s: Math.round(s * 100), l: Math.round(l * 100) }
+}
+
+/** Sheet with a hue/saturation wheel and a shade slider; the preview shows the colour on an icon badge. */
+function WheelSheet({ value, onPick, onClose }: { value: string | null; onPick: (hex: string) => void; onClose: () => void }) {
+  const [hsl, setHsl] = useState<Hsl>(() => (value ? hexToHsl(value) : { h: 200, s: 70, l: 55 }))
+  const [text, setText] = useState<string | null>(null)
+  const wheel = useRef<HTMLDivElement>(null)
+  const hex = hslToHex(hsl)
+  const shadeId = useId()
+  const hexId = useId()
+  const pick = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const box = wheel.current?.getBoundingClientRect()
+    if (!box) return
+    const dx = e.clientX - (box.left + box.width / 2), dy = e.clientY - (box.top + box.height / 2)
+    const h = Math.round(((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360)
+    const sat = Math.round(Math.min(1, Math.hypot(dx, dy) / (box.width / 2)) * 100)
+    setHsl((c) => ({ ...c, h, s: sat })); setText(null)
+  }
+  // Marker: angle from the top, clockwise; distance from the centre = saturation
+  const rad = (hsl.h * Math.PI) / 180
+  const mx = 50 + Math.sin(rad) * hsl.s / 2, my = 50 - Math.cos(rad) * hsl.s / 2
+  return (
+    <Sheet title="Pick a colour" onClose={onClose}>
+      <div className="flex flex-col items-center gap-5 rounded-card border border-border bg-surface p-5">
+        <div ref={wheel} role="presentation" className="relative aspect-square w-full max-w-64 touch-none rounded-full"
+          onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); pick(e) }}
+          onPointerMove={(e) => { if (e.buttons) pick(e) }}>
+          <span aria-hidden className="absolute inset-0 rounded-full border border-black/10" style={{ background: WHEEL_BG, filter: `brightness(${Math.min(1.15, 0.45 + hsl.l / 100)})` }} />
+          <span aria-hidden className="pointer-events-none absolute h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white shadow-md"
+            style={{ left: `${mx}%`, top: `${my}%`, background: hex }} />
+        </div>
+        <label htmlFor={shadeId} className="flex w-full flex-col gap-2 text-sm font-medium">
+          Shade
+          <input id={shadeId} type="range" min={20} max={85} value={hsl.l} onChange={(e) => { setHsl((c) => ({ ...c, l: Number(e.target.value) })); setText(null) }}
+            className="pk-shade h-3 w-full cursor-pointer rounded-full"
+            style={{ background: `linear-gradient(to right, ${hslToHex({ ...hsl, l: 20 })}, ${hslToHex({ ...hsl, l: 52 })}, ${hslToHex({ ...hsl, l: 85 })})` }} />
+        </label>
+        <div className="flex w-full items-center gap-3">
+          <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-full text-xl font-semibold" style={{ background: hex, color: textOn(hex) }}>A</span>
+          <label htmlFor={hexId} className="sr-only">Hex colour</label>
+          <input id={hexId} value={text ?? hex} spellCheck={false} autoCapitalize="off"
+            onChange={(e) => { const v = e.target.value.trim(); setText(v); if (isHex(v)) setHsl(hexToHsl(v.toLowerCase())) }}
+            className="amount h-11 min-w-0 flex-1 rounded-full border border-border bg-canvas px-4 font-medium uppercase" />
+        </div>
+      </div>
+      <button type="button" onClick={() => onPick(hex)} className="pk-press h-12 rounded-full bg-text font-semibold text-on-text">Use this colour</button>
+    </Sheet>
   )
 }
 

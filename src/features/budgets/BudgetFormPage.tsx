@@ -110,13 +110,20 @@ function BudgetForm({ l, b }: { l: Ledger; b?: Budget }) {
           <p className="text-sm font-medium">Colour</p>
           <ColorPicker label="Colour" value={color} onChange={setColor} />
         </div>
-        <div className="flex flex-col gap-1.5">
+        {isGoal ? null : <div className="flex flex-col gap-1.5">
           <p className="text-sm font-medium">Budget category</p>
           {cats.length ? (
             <ChipPicker label="Budget category" value={categoryId} onChange={setCategoryId} options={cats.map((c) => ({ value: c.id, label: c.name, color: categoryColor(l, c) }))} />
           ) : <p className="text-sm text-muted">No budget categories yet.</p>}
           {isOwner(l, b?.id ?? '') || !b ? <Link to="/settings/categories/budget" className="text-xs font-medium underline">Edit budget categories</Link> : null}
-        </div>
+          {(categoryId && categoryId === savingsCat) || /saving|tabung/i.test(name) ? (
+            <p className="mt-1 rounded-2xl bg-yellow/25 px-3 py-2 text-xs">
+              Saving up for something specific?{' '}
+              <button type="button" onClick={() => setKind('goal')} className="font-semibold underline">Make it a goal</button>{' '}
+              to get a target, a date and a progress ring.
+            </p>
+          ) : null}
+        </div>}
       </Card>
 
       <Card className="flex flex-col gap-4">
