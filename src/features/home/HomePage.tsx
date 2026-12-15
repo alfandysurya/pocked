@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card } from '../../ui/Card'
+import { Logo } from '../../ui/Logo'
 import { PillLink, useAction } from '../../ui/forms'
 import { formatIdr } from '../../domain/money'
 import { summarise, type PeriodSummary } from '../../domain/summary'
@@ -22,7 +23,12 @@ export default function HomePage() {
   return (
     <div className="pk-stagger flex flex-col gap-4">
       <header className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Home</h1>
+        {/* Phones show the Pockéd mark here; wide screens already have it in the menu. */}
+        <div className="flex items-center gap-2.5 lg:hidden">
+          <Logo size={34} />
+          <span aria-hidden className="text-xl font-semibold tracking-tight">Pockéd</span>
+        </div>
+        <h1 className="sr-only text-2xl font-semibold lg:not-sr-only">Home</h1>
         <SyncStatus />
       </header>
       {!supabaseConfigured ? (
