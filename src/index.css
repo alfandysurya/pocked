@@ -171,8 +171,9 @@ body {
 
 /* iOS Safari draws date inputs at their own intrinsic width, so they spill past the card. Keep them the
    width of their field, with the date text left-aligned like the other inputs. */
-input[type='date'], input[type='month'] { appearance: none; display: block; min-width: 0; max-width: 100%; }
-input[type='date']::-webkit-date-and-time-value, input[type='month']::-webkit-date-and-time-value { text-align: left; margin: 0; }
+/* iOS Safari draws the date at the top of an appearance:none field: fixed padding + line height centre it */
+input[type='date'], input[type='month'] { appearance: none; display: block; min-width: 0; max-width: 100%; padding-block: 0.6875rem; line-height: 1.5rem; }
+input[type='date']::-webkit-date-and-time-value, input[type='month']::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 1.5rem; line-height: 1.5rem; }
 
 /* Goal rings fill in from the top with the spring, and slide to a new value */
 /* Goal rings sweep in by transitioning from empty once on screen (GoalParts sets the delay per ring) */

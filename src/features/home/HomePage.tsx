@@ -116,7 +116,7 @@ function Budgets({ l }: { l: Ledger }) {
         <p className={`amount mt-2 text-4xl font-semibold ${total < 0 ? 'text-danger-strong' : ''}`}><AnimatedAmount value={total} /></p>
         <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
           <div><p className="text-muted">Top-ups</p><p className="amount font-medium text-lime-strong">{formatIdr(topups)}</p></div>
-          <div><p className="text-muted">Spent</p><p className="amount font-medium">{formatIdr(spent)}</p></div>
+          <div><p className="text-muted">Spent</p><p className="amount font-medium text-danger-strong">{formatIdr(spent)}</p></div>
         </div>
         {offset !== 0 ? (
           <button type="button" onClick={() => setOffset(0)} className="mt-4 text-sm font-medium underline">Back to this period</button>

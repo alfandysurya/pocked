@@ -117,22 +117,35 @@ function Delta({ now, before, upIsGood, show }: { now: number; before: number; u
   )
 }
 
+const arrow = (d: string) => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+const ACCENTS = {
+  spent: { card: { background: 'color-mix(in srgb, var(--danger) 10%, var(--surface))', borderColor: 'color-mix(in srgb, var(--danger) 35%, var(--border))' }, dot: 'bg-danger text-white', text: 'text-danger-strong', icon: arrow('M12 19V5M5 12l7-7 7 7') },
+  topup: { card: { background: 'color-mix(in srgb, var(--lime) 14%, var(--surface))', borderColor: 'color-mix(in srgb, var(--lime) 45%, var(--border))' }, dot: 'bg-lime text-ink', text: 'text-lime-strong', icon: arrow('M12 5v14M19 12l-7 7-7-7') },
+}
+
 function StatTiles({ t, prev, hasPrev }: { t: Totals; prev: Totals; hasPrev: boolean }) {
   const tiles: { label: string; value: number; before: number; upIsGood: boolean }[] = [
     { label: 'Amount', value: t.amount, before: prev.amount, upIsGood: true },
+    { label: 'Remaining', value: t.remainder, before: prev.remainder, upIsGood: true },
     { label: 'Top-ups', value: t.topups, before: prev.topups, upIsGood: true },
     { label: 'Spent', value: t.spent, before: prev.spent, upIsGood: false },
-    { label: 'Remaining', value: t.remainder, before: prev.remainder, upIsGood: true },
   ]
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {tiles.map((s) => (
-        <Card key={s.label} className="flex flex-col gap-1 p-4">
-          <p className="text-sm text-muted">{s.label}</p>
-          <p className={`text-xl font-semibold lg:text-2xl ${s.label === 'Remaining' && s.value < 0 ? 'text-danger-strong' : ''}`}>{formatIdr(s.value)}</p>
+      {tiles.map((s) => {
+        // Same accents as the Expense (red) and Top-up (lime) actions
+        const tone = s.label === 'Spent' ? ACCENTS.spent : s.label === 'Top-ups' ? ACCENTS.topup : null
+        return (
+        <Card key={s.label} className="flex flex-col gap-1 p-4" style={tone?.card}>
+          <p className="flex items-center gap-2 text-sm text-muted">
+            {tone ? <span aria-hidden className={`grid h-6 w-6 place-items-center rounded-full ${tone.dot}`}>{tone.icon}</span> : null}
+            {s.label}
+          </p>
+          <p className={`amount text-xl font-semibold lg:text-2xl ${tone?.text ?? (s.label === 'Remaining' && s.value < 0 ? 'text-danger-strong' : '')}`}>{formatIdr(s.value)}</p>
           <Delta now={s.value} before={s.before} upIsGood={s.upIsGood} show={hasPrev} />
         </Card>
-      ))}
+        )
+      })}
     </div>
   )
 }
