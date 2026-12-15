@@ -186,8 +186,8 @@ function PeriodSwitch({ l }: { l: Ledger }) {
 function noticeText(n: Notice): string {
   const p = n.payload ?? {}
   switch (n.kind) {
-    case 'move_fallback': return `${p.archived_budget ?? 'A budget'} was archived, so ${p.budget ?? 'your budget'} now carries its remainder over.`
-    case 'removed': return `You were removed from ${p.budget ?? 'a shared budget'}. Your past records stay with it.`
+    case 'move_fallback': return `${p.archived_budget ?? 'A budget'} was ${p.deleted ? 'deleted' : 'archived'}, so ${p.budget ?? 'your budget'} now carries its remainder over.`
+    case 'removed': return p.deleted ? `${p.budget ?? 'A shared budget'} was deleted by its owner.` : `You were removed from ${p.budget ?? 'a shared budget'}. Your past records stay with it.`
     case 'invite_at_cap': return `You were invited to ${p.budget ?? 'a budget'}, but you already have 10 active budgets. Archive one and sign in again to join.`
   }
 }

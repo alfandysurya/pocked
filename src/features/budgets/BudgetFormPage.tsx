@@ -192,7 +192,7 @@ function BudgetForm({ l, b }: { l: Ledger; b?: Budget }) {
       <ErrorText>{error}</ErrorText>
       <PillButton type="submit" block disabled={busy}>{busy ? 'Saving…' : b ? 'Save changes' : isGoal ? 'Create goal' : 'Create budget'}</PillButton>
       {b && isOwner(l, b.id) ? (
-        <Link to={`/budgets/${b.id}/archive`} className="text-center text-sm font-medium text-danger-strong underline">Archive this budget</Link>
+        <Link to={`/budgets/${b.id}/archive`} className="text-center text-sm font-medium text-danger-strong underline">Archive or delete this {isGoal ? 'goal' : 'budget'}</Link>
       ) : null}
     </form>
   )
