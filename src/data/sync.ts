@@ -55,7 +55,10 @@ async function purgeBudget(budgetId: string, me: string) {
   const name = ((await db.budgets.get(budgetId)) as unknown as Budget | undefined)?.name ?? null
   const waiting = (await db.outbox.toArray()).filter((e) => entryBudgetId(e) === budgetId)
   for (const e of waiting) await moveToConflicts(e, { reason: 'removed', budget_id: budgetId, budget_name: name })
-  if (name) toast(waiting.length ? `You were removed from ${name}. ${waiting.length} unsaved change${waiting.length === 1 ? '' : 's'} moved to Conflicts.` : `You were removed from ${name}.`)
+  // An owner only loses their membership by deleting the budget (0008); a member may be removed or the budget deleted
+  const mine = (await db.budget_members.get([budgetId, me])) as unknown as BudgetMember | undefined
+  const what = mine?.role === 'owner' ? `${name} was deleted.` : `${name} is no longer shared with you.`
+  if (name) toast(waiting.length ? `${what} ${waiting.length} unsaved change${waiting.length === 1 ? '' : 's'} moved to Conflicts.` : what)
   await db.transaction('rw', ['budgets', 'budget_members', ...BUDGET_TABLES], async () => {
     await db.budgets.delete(budgetId)
     for (const t of BUDGET_TABLES) await db.table(t).where('budget_id').equals(budgetId).delete()

@@ -101,6 +101,9 @@ export async function updateBudget(l: Ledger, b: Budget, d: BudgetDraft, scope: 
 export const archiveBudget = (budgetId: string, remainderTo: string | null) =>
   callRpc('archive_budget', { budget_id: budgetId, remainder_to: remainderTo })
 
+/** Deletes a budget or goal for good, for every member (owner only). */
+export const deleteBudget = (budgetId: string) => callRpc('delete_budget', { budget_id: budgetId })
+
 export const restoreBudget = (budgetId: string) => callRpc('restore_budget', { budget_id: budgetId })
 
 /** Moves the payday of several budgets at once (Settings > Payday). Rules from tomorrow on are rewritten;

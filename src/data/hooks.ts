@@ -37,7 +37,7 @@ async function loadLedger(me: string | null): Promise<Ledger> {
     all<Income>('incomes'),
   ])
   const myMembership = new Map(members.filter((m) => m.user_id === me && !m.removed_at).map((m) => [m.budget_id, m]))
-  const mine = budgets.filter((b) => myMembership.has(b.id)).sort((a, b) => a.name.localeCompare(b.name))
+  const mine = budgets.filter((b) => myMembership.has(b.id) && !b.deleted_at).sort((a, b) => a.name.localeCompare(b.name))
   const inputs = new Map<string, BudgetInput>()
   for (const b of mine) {
     const rules = rulesOf(paydays.filter((p) => p.budget_id === b.id))
