@@ -21,19 +21,27 @@ const isMonth = (r: Pick<PaydayRule, 'paydayDay' | 'toFriday'> | undefined) => r
 
 /** Settings > Budget period: by calendar month or payday to payday, for every budget you own. A payday that
  *  moves for one month (salary early before a holiday) is a separate, smaller form below. */
-export function PaydayCard({ l, p }: { l: Ledger; p: Profile }) {
+/** The user's period setting: the rule of a budget they own on their usual payday, else the profile day. */
+export function currentPeriod(l: Ledger, p: Profile) {
   const owned = l.budgets.filter((b) => b.owner_id === p.user_id && !b.archived_at)
   const rulesById = new Map(owned.map((b) => [b.id, rulesOf(l.paydays.filter((x) => x.budget_id === b.id))]))
   const usualDay = p.default_payday_day ?? DEFAULT_PAYDAY
   const ownBudget = owned.find((b) => baseRule(rulesById.get(b.id) ?? [])?.paydayDay === usualDay)
   const current: PaydayRule = (ownBudget && baseRule(rulesById.get(ownBudget.id)!)) || { effectiveFrom: '2000-01-01', paydayDay: usualDay, toFriday: usualDay !== 1 }
   const now = periodFor(today(), ownBudget ? rulesById.get(ownBudget.id)! : [current])
+  const mode: Mode = isMonth(current) ? 'month' : 'payday'
+  const label = mode === 'month' ? 'By month' : `By payday · ${ordinal(current.paydayDay)}`
+  return { owned, rulesById, current, now, mode, label }
+}
+
+export function PaydayCard({ l, p, inSheet = false }: { l: Ledger; p: Profile; inSheet?: boolean }) {
+  const { owned, rulesById, current, now } = currentPeriod(l, p)
   const [saved, setSaved] = useState<string | null>(null)
   const currentMode: Mode = isMonth(current) ? 'month' : 'payday'
   const sharedIn = l.budgets.some((b) => b.owner_id !== p.user_id && !b.archived_at)
   return (
     <>
-      <PeriodForm key={`${current.paydayDay}|${current.toFriday}`} l={l} p={p} owned={owned} rulesById={rulesById} current={current} currentMode={currentMode} sharedIn={sharedIn} now={now} saved={saved} setSaved={setSaved} />
+      <PeriodForm key={`${current.paydayDay}|${current.toFriday}`} l={l} p={p} owned={owned} rulesById={rulesById} current={current} currentMode={currentMode} sharedIn={sharedIn} now={now} saved={saved} setSaved={setSaved} inSheet={inSheet} />
       {currentMode === 'payday' && owned.length ? <OnceForm l={l} owned={owned} rulesById={rulesById} current={current} /> : null}
     </>
   )
@@ -41,8 +49,8 @@ export function PaydayCard({ l, p }: { l: Ledger; p: Profile }) {
 
 type FormProps = { l: Ledger; owned: Budget[]; rulesById: Map<string, PaydayRule[]>; current: PaydayRule }
 
-function PeriodForm({ l, p, owned, rulesById, current, currentMode, sharedIn, now, saved, setSaved }: FormProps & {
-  p: Profile; currentMode: Mode; sharedIn: boolean; now: Period; saved: string | null; setSaved: (s: string | null) => void
+function PeriodForm({ l, p, owned, rulesById, current, currentMode, sharedIn, now, saved, setSaved, inSheet }: FormProps & {
+  p: Profile; currentMode: Mode; sharedIn: boolean; now: Period; saved: string | null; setSaved: (s: string | null) => void; inSheet: boolean
 }) {
   const [mode, setMode] = useState<Mode>(currentMode)
   const [day, setDay] = useState(currentMode === 'month' ? DEFAULT_PAYDAY : current.paydayDay)
@@ -63,7 +71,7 @@ function PeriodForm({ l, p, owned, rulesById, current, currentMode, sharedIn, no
     <Card>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <div>
-          <h2 className="font-semibold">Budget period</h2>
+          {inSheet ? null : <h2 className="font-semibold">Budget period</h2>}
           <p className="text-sm text-muted">
             {currentMode === 'month' ? 'By month: the 1st to the last day.' : `By payday: the ${ordinal(current.paydayDay)} to the day before the next payday${current.toFriday ? ', a weekend payday moves to Friday' : ''}.`}
             {' '}This period: <span className="font-medium text-text">{formatRange(now.start, now.end)}</span>.

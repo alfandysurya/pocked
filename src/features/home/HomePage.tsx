@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
+import { Sheet } from '../../ui/Sheet'
+import { currentPeriod, PaydayCard } from '../settings/PaydayCard'
 import { Link } from 'react-router-dom'
 import { Card } from '../../ui/Card'
 import { Logo } from '../../ui/Logo'
@@ -103,7 +105,10 @@ function Budgets({ l }: { l: Ledger }) {
           ) : <span />}
           <button type="button" aria-label="Next period" disabled={offset >= 0} onClick={() => setOffset(offset + 1)} className="pk-press grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-track disabled:opacity-30">›</button>
         </div>
-        <p className="text-sm text-muted">{offset === 0 ? 'Remaining this period' : 'Remaining at the end of that period'}</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm text-muted">{offset === 0 ? 'Remaining this period' : 'Remaining at the end of that period'}</p>
+          <PeriodSwitch l={l} />
+        </div>
         <p className={`amount mt-2 text-4xl font-semibold ${total < 0 ? 'text-danger-strong' : ''}`}><AnimatedAmount value={total} /></p>
         <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
           <div><p className="text-muted">Top-ups</p><p className="amount font-medium text-lime-strong">{formatIdr(topups)}</p></div>
@@ -133,6 +138,26 @@ function Budgets({ l }: { l: Ledger }) {
         </div>
       )}
       {archivedCount > 0 ? <Link to="/budgets/archived" className="text-center text-sm font-medium underline">Archived budgets ({archivedCount})</Link> : null}
+    </>
+  )
+}
+
+/** A pill with the period setting (By month / By payday); it opens the same setting as Settings, in a sheet. */
+function PeriodSwitch({ l }: { l: Ledger }) {
+  const [open, setOpen] = useState(false)
+  const close = useCallback(() => setOpen(false), [])
+  const p = l.me ? l.profiles.get(l.me) : undefined
+  if (!p) return null
+  const { label } = currentPeriod(l, p)
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
+        className="pk-press -my-1 inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-track px-3 text-xs font-semibold hover:bg-border">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
+        {label}
+        <span aria-hidden className="text-muted">▾</span>
+      </button>
+      {open ? <Sheet title="Budget period" onClose={close}><PaydayCard l={l} p={p} inSheet /></Sheet> : null}
     </>
   )
 }
