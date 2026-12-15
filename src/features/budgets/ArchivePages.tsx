@@ -74,19 +74,19 @@ export function ArchiveBudgetPage() {
         ) : null}
         {l.budgets.some((x) => x.move_to_budget_id === b.id && !x.archived_at)
           ? <p className="text-muted">Budgets that move their remainder here will switch to carrying it over.</p> : null}
+        <ErrorText>{error}</ErrorText>
+        <PillButton block className="mt-1" disabled={busy || !online}
+          onClick={() => void run(async () => { await archiveBudget(b.id, to || null); navigate('/', { replace: true }) })}>
+          {busy ? 'Archiving…' : `Archive ${kind}`}
+        </PillButton>
       </Card>
-      <ErrorText>{error}</ErrorText>
-      {!online ? <p className="text-center text-sm text-muted">{OFFLINE_REASON}</p> : null}
-      <PillButton block disabled={busy || !online}
-        onClick={() => void run(async () => { await archiveBudget(b.id, to || null); navigate('/', { replace: true }) })}>
-        {busy ? 'Archiving…' : `Archive ${kind}`}
-      </PillButton>
 
-      <h2 className="mt-4 px-1 font-semibold">Delete</h2>
+      <h2 className="mt-2 px-1 font-semibold">Delete</h2>
       <Card className="flex flex-col gap-3 text-sm">
         <p>Deleting removes the {kind} and its records for good, for everyone. Use it for one you made by mistake or no longer need at all.</p>
-        <PillButton block variant="secondary" className="text-danger-strong!" onClick={() => setConfirm(true)}>Delete {kind}</PillButton>
+        <PillButton block variant="danger" className="mt-1" disabled={busy || !online} onClick={() => setConfirm(true)}>Delete {kind}</PillButton>
       </Card>
+      {!online ? <p className="text-center text-sm text-muted">{OFFLINE_REASON}</p> : null}
       {confirm ? <DeleteSheet l={l} b={b} onClose={() => setConfirm(false)} onDone={() => navigate('/', { replace: true })} /> : null}
     </div>
   )
