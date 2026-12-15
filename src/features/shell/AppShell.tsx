@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { flushSync } from 'react-dom'
+import { Fragment, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createPortal, flushSync } from 'react-dom'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { localPref } from '../../app/localPref'
 import { Logo } from '../../ui/Logo'
@@ -50,6 +50,7 @@ export function AppShell() {
             </NavLink>
           ))}
         </nav>
+        <AddMenu compact={false} variant={top ? 'top' : 'side'} />
         {top ? <FoldButton top={top} label={foldLabel} /> : null}
       </div>
 
@@ -57,7 +58,7 @@ export function AppShell() {
         <div key={pathname} className="pk-page"><Outlet /></div>
       </main>
 
-      <AddMenu compact={compact} />
+      <AddMenu compact={compact} variant="fab" />
 
       {/* Phones: a floating frosted tab bar that shrinks to a pill while you scroll down, as in nihongo-dojo */}
       <nav aria-label="Main" data-compact={compact}
@@ -91,7 +92,9 @@ const ADD_ITEMS: { to: string; label: string; hint: string; icon: ReactNode; ton
 ]
 
 /** The floating + button: opens a small menu to add an expense, a top-up or a budget. */
-function AddMenu({ compact }: { compact: boolean }) {
+/** The add menu. Phones: the floating + button. Wide screens: a "New" button in the side menu or top bar, with the
+ *  menu opening beside it (no floating button there). */
+function AddMenu({ compact, variant }: { compact: boolean; variant: 'fab' | 'side' | 'top' }) {
   // 'closing' keeps the menu and veil on screen while they animate out (the background unblurs).
   const [state, setState] = useState<'closed' | 'open' | 'closing'>('closed')
   const open = state === 'open'
@@ -111,13 +114,20 @@ function AddMenu({ compact }: { compact: boolean }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
+  const menuId = useId()
+  const fab = variant === 'fab'
   const pos = 'right-5 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5rem)] data-[compact=true]:bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+3.75rem)] lg:right-8 lg:bottom-8 lg:data-[compact=true]:bottom-8'
   const shown = state !== 'closed'
+  const Wrap = fab ? Fragment : 'div'
   return (
-    <>
-      {shown ? <div aria-hidden data-state={state} className="pk-veil fixed inset-0 z-[35]" onClick={close} /> : null}
+    <Wrap {...(fab ? {} : { className: 'relative' })}>
+      {/* Wide screens: the veil goes on <body> under the menu (z-30), so it blurs the page, not the menu itself. */}
+      {shown ? (fab
+        ? <div aria-hidden data-state={state} className="pk-veil fixed inset-0 z-[35] lg:hidden" onClick={close} />
+        : createPortal(<div aria-hidden data-state={state} className="pk-veil fixed inset-0 z-[25]" onClick={close} />, document.body)) : null}
       {shown ? (
-        <div id="add-menu" data-compact={compact} data-state={state} inert={!open} className={`pk-pop fixed z-40 flex w-64 flex-col gap-1.5 rounded-card border border-border bg-surface p-2 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.35)] ${pos} mb-16`}>
+        <div id={menuId} data-compact={compact} data-state={state} inert={!open}
+          className={`pk-pop z-40 flex w-64 flex-col gap-1.5 rounded-card border border-border bg-surface p-2 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.35)] ${fab ? `fixed ${pos} mb-16 lg:hidden` : variant === 'side' ? 'pk-pop-down absolute top-full left-0 mt-2' : 'pk-pop-down absolute top-full right-0 mt-3'}`}>
           {ADD_ITEMS.map((it) => (
             <Link key={it.to} to={it.to} className={`flex min-h-14 items-center gap-3 rounded-input px-3 py-2 ${it.tone}`}>
               <span aria-hidden className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${it.dot}`}>{it.icon}</span>
@@ -126,12 +136,20 @@ function AddMenu({ compact }: { compact: boolean }) {
           ))}
         </div>
       ) : null}
-      <button ref={button} type="button" onClick={() => (open ? close() : setState('open'))} aria-expanded={open} aria-controls="add-menu" aria-label={open ? 'Close add menu' : 'Add'}
-        data-compact={compact}
-        className={`pk-press fixed z-40 grid h-14 w-14 place-items-center rounded-full bg-lime text-ink shadow-lg transition-[bottom] duration-300 ease-[var(--ease-spring)] ${pos}`}>
-        <span className={`grid place-items-center transition-transform duration-300 ease-[var(--ease-spring)] ${open ? 'rotate-45' : ''}`}>{icon(<path d="M12 5v14M5 12h14" />)}</span>
-      </button>
-    </>
+      {fab ? (
+        <button ref={button} type="button" onClick={() => (open ? close() : setState('open'))} aria-expanded={open} aria-controls={menuId} aria-label={open ? 'Close add menu' : 'Add'}
+          data-compact={compact}
+          className={`pk-press fixed z-40 grid h-14 w-14 place-items-center rounded-full bg-lime text-ink shadow-lg transition-[bottom] duration-300 ease-[var(--ease-spring)] lg:hidden ${pos}`}>
+          <span className={`grid place-items-center transition-transform duration-300 ease-[var(--ease-spring)] ${open ? 'rotate-45' : ''}`}>{icon(<path d="M12 5v14M5 12h14" />)}</span>
+        </button>
+      ) : (
+        <button ref={button} type="button" onClick={() => (open ? close() : setState('open'))} aria-expanded={open} aria-controls={menuId} aria-label={open ? 'Close add menu' : 'New'} title={variant === 'top' ? 'New' : undefined}
+          className={`pk-press relative z-40 flex min-h-11 items-center gap-3 rounded-full bg-lime font-semibold text-ink hover:brightness-95 ${variant === 'side' ? 'px-4' : 'px-3 xl:pr-4'}`}>
+          <span className={`grid place-items-center transition-transform duration-300 ease-[var(--ease-spring)] ${open ? 'rotate-45' : ''}`}>{icon(<path d="M12 5v14M5 12h14" />)}</span>
+          <span className={variant === 'top' ? 'sr-only xl:not-sr-only' : ''}>New</span>
+        </button>
+      )}
+    </Wrap>
   )
 }
 
