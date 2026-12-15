@@ -1,7 +1,8 @@
 // Dashboard (FR-5.2–5.4, FR-3.6) with CSV and PDF export (FR-6). State lives in the URL:
 // /dashboard?offset=0&filter=all&view=period|trend. Lazy-loaded with Recharts; the PDF code loads
 // on first export.
-import { useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import { Card } from '../../ui/Card'
 import { PillButton } from '../../ui/PillButton'
@@ -123,12 +124,60 @@ const ACCENTS = {
   topup: { card: { background: 'color-mix(in srgb, var(--lime) 14%, var(--surface))', borderColor: 'color-mix(in srgb, var(--lime) 45%, var(--border))' }, dot: 'bg-lime text-ink', text: 'text-lime-strong', icon: arrow('M12 5v14M19 12l-7 7-7-7') },
 }
 
+/** A tile label with a small info button. Tapping it shows a tooltip card under the icon, pointing at it, kept inside
+ *  the screen; it is portalled to <body> so neighbouring tiles can't cover it. Tap anywhere, scroll or Escape to close. */
+function InfoLabel({ label, info, children }: { label: string; info: string; children?: ReactNode }) {
+  const [at, setAt] = useState<{ left: number; arrow: number; above: boolean; y: number } | null>(null)
+  const btn = useRef<HTMLButtonElement>(null)
+  const id = useId()
+  const open = at !== null
+  const toggle = () => {
+    if (open || !btn.current) return setAt(null)
+    const r = btn.current.getBoundingClientRect()
+    const w = Math.min(272, window.innerWidth - 24)
+    const left = Math.min(Math.max(r.left + r.width / 2 - w / 2, 12), window.innerWidth - w - 12)
+    // Above the icon, so the figure stays visible; below it when the tile is near the top of the screen
+    const above = r.top > 170
+    setAt({ left, arrow: r.left + r.width / 2 - left, above, y: above ? window.innerHeight - r.top + 6 : r.bottom + 6 })
+  }
+  useEffect(() => {
+    if (!open) return
+    const close = () => setAt(null)
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
+    // Next tick, so the tap that opened it doesn't close it
+    const t = setTimeout(() => { document.addEventListener('click', close); window.addEventListener('scroll', close, { passive: true }) }, 0)
+    document.addEventListener('keydown', onKey)
+    return () => { clearTimeout(t); document.removeEventListener('click', close); window.removeEventListener('scroll', close); document.removeEventListener('keydown', onKey) }
+  }, [open])
+  return (
+    <div className="flex items-center gap-2 text-sm text-muted">
+      {children}
+      <span>{label}</span>
+      <button ref={btn} type="button" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={`What is ${label}?`} onClick={toggle}
+        className={`-my-2 -mr-2 ml-auto grid h-9 w-9 shrink-0 place-items-center rounded-full transition-colors ${open ? 'text-text' : 'text-muted/70 hover:text-text'}`}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+          <circle cx="12" cy="12" r="9.5" /><path d="M12 11v5.5" /><path d="M12 7.6v.01" strokeWidth="2.6" />
+        </svg>
+      </button>
+      {at ? createPortal(
+        <div id={id} role="tooltip" className="pk-pop fixed z-50 w-[min(17rem,calc(100vw-1.5rem))] rounded-2xl border border-border bg-surface px-4 py-3 shadow-[0_12px_32px_rgb(0_0_0/0.22)]"
+          style={{ left: at.left, ...(at.above ? { bottom: at.y } : { top: at.y }), transformOrigin: `${at.arrow}px ${at.above ? '100%' : '0'}` }}>
+          <span aria-hidden className={`absolute h-3 w-3 rotate-45 bg-surface ${at.above ? '-bottom-[7px] rounded-br-[3px] border-r border-b' : '-top-[7px] rounded-tl-[3px] border-t border-l'} border-border`} style={{ left: at.arrow - 6 }} />
+          <p className="text-sm font-semibold text-text">{label}</p>
+          <p className="mt-0.5 text-[13px] leading-snug text-muted">{info}</p>
+        </div>,
+        document.body,
+      ) : null}
+    </div>
+  )
+}
+
 function StatTiles({ t, prev, hasPrev }: { t: Totals; prev: Totals; hasPrev: boolean }) {
-  const tiles: { label: string; value: number; before: number; upIsGood: boolean }[] = [
-    { label: 'Amount', value: t.amount, before: prev.amount, upIsGood: true },
-    { label: 'Remaining', value: t.remainder, before: prev.remainder, upIsGood: true },
-    { label: 'Top-ups', value: t.topups, before: prev.topups, upIsGood: true },
-    { label: 'Spent', value: t.spent, before: prev.spent, upIsGood: false },
+  const tiles: { label: string; value: number; before: number; upIsGood: boolean; info: string }[] = [
+    { label: 'Budgeted', value: t.amount, before: prev.amount, upIsGood: true, info: 'The amounts you set for your budgets and goals this period, before carry-overs and top-ups.' },
+    { label: 'Remaining', value: t.remainder, before: prev.remainder, upIsGood: true, info: 'Budgeted + carried over from last period + top-ups − spent, plus or minus money moved between budgets.' },
+    { label: 'Top-ups', value: t.topups, before: prev.topups, upIsGood: true, info: 'Extra money you put into budgets this period, on top of what was budgeted.' },
+    { label: 'Spent', value: t.spent, before: prev.spent, upIsGood: false, info: 'All expenses recorded in these budgets this period.' },
   ]
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -137,10 +186,9 @@ function StatTiles({ t, prev, hasPrev }: { t: Totals; prev: Totals; hasPrev: boo
         const tone = s.label === 'Spent' ? ACCENTS.spent : s.label === 'Top-ups' ? ACCENTS.topup : null
         return (
         <Card key={s.label} className="flex flex-col gap-1 p-4" style={tone?.card}>
-          <p className="flex items-center gap-2 text-sm text-muted">
+          <InfoLabel label={s.label} info={s.info}>
             {tone ? <span aria-hidden className={`grid h-6 w-6 place-items-center rounded-full ${tone.dot}`}>{tone.icon}</span> : null}
-            {s.label}
-          </p>
+          </InfoLabel>
           <p className={`amount text-xl font-semibold lg:text-2xl ${tone?.text ?? (s.label === 'Remaining' && s.value < 0 ? 'text-danger-strong' : '')}`}>{formatIdr(s.value)}</p>
           <Delta now={s.value} before={s.before} upIsGood={s.upIsGood} show={hasPrev} />
         </Card>
@@ -165,7 +213,7 @@ function PeriodView({ l, r, prev, hasPrev }: { l: Ledger; r: DashboardReport; pr
       <div className="grid gap-4 lg:grid-cols-2">
         <ChartCard title="Budget vs actual" subtitle="Spent against what each budget had available this period"
           table={<DataTable caption="Budget vs actual" numeric={[1, 2, 3, 4, 5]}
-            head={['Budget', 'Amount', 'Carried in', 'Top-ups', 'Spent', 'Remaining']}
+            head={['Budget', 'Budgeted', 'Carried in', 'Top-ups', 'Spent', 'Remaining']}
             rows={r.budgets.map((b) => ({
               key: b.id, danger: b.summary.remainder < 0 ? [5] : [],
               cells: [b.label, formatIdr(b.summary.amount), formatIdr(b.summary.carriedIn), formatIdr(b.summary.topups), formatIdr(b.summary.spent), formatIdr(b.summary.remainder)],
@@ -221,7 +269,7 @@ function TrendView({ src, filter, day, offset }: { src: ReportSource; filter: st
   })
   return (
     <ChartCard title="Last 6 periods" subtitle="Spent against what was available, oldest on the left"
-      table={<DataTable caption="Totals of the last 6 periods" numeric={[1, 2, 3, 4]} head={['Period', 'Amount', 'Top-ups', 'Spent', 'Remaining']}
+      table={<DataTable caption="Totals of the last 6 periods" numeric={[1, 2, 3, 4]} head={['Period', 'Budgeted', 'Top-ups', 'Spent', 'Remaining']}
         rows={points.map((p) => ({
           key: String(p.offset), danger: p.totals.remainder < 0 ? [4] : [],
           cells: [p.span ? formatRange(p.span.start, p.span.end) : '—', formatIdr(p.totals.amount), formatIdr(p.totals.topups), formatIdr(p.totals.spent), formatIdr(p.totals.remainder)],
