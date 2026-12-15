@@ -16,13 +16,13 @@ export default function SettingsPage() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">Settings</h1>
-      <Appearance />
-      {supabaseConfigured ? <><ProfileCard /><Lists /><Account /></> : (
+      {supabaseConfigured ? <><ProfileCard /><Lists /><Account /></> : (<>
+        <Appearance />
         <Card>
           <p className="font-medium">Not connected</p>
           <p className="mt-1 text-sm text-muted">Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to turn on sign-in.</p>
         </Card>
-      )}
+      </>)}
       <BuildInfo />
     </div>
   )
@@ -80,7 +80,8 @@ function Account() {
 function ProfileCard() {
   const l = useLedger()
   const p = l?.me ? l.profiles.get(l.me) : undefined
-  return p && l ? <><ProfileForm key={p.user_id} p={p} /><PaydayCard l={l} p={p} /></> : null
+  // Profile first, then Appearance, then the budget period
+  return p && l ? <><ProfileForm key={p.user_id} p={p} /><Appearance /><PaydayCard l={l} p={p} /></> : <Appearance />
 }
 
 function ProfileForm({ p }: { p: Profile }) {
