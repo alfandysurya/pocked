@@ -2,7 +2,8 @@
 import { callRpc, newId, push, stamp, type PushEntry } from '../../data/sync'
 import { currentUserId, today } from '../../data/session'
 import type { Ledger } from '../../data/hooks'
-import type { AmountScope, Budget, BudgetAmount, BudgetPayday, EndRule } from '../../data/types'
+import type { AmountScope, Budget, BudgetAmount, BudgetPayday, EndRule, Profile } from '../../data/types'
+import { applyPaydayChange, type PaydayChange } from '../../domain/payday'
 import { amountFor, dayAfter, firstPeriodStart } from '../../domain/summary'
 import { periodFor, type PaydayRule } from '../../domain/period'
 import { rulesOf } from '../../data/sync'
@@ -96,3 +97,28 @@ export const archiveBudget = (budgetId: string, remainderTo: string | null) =>
   callRpc('archive_budget', { budget_id: budgetId, remainder_to: remainderTo })
 
 export const restoreBudget = (budgetId: string) => callRpc('restore_budget', { budget_id: budgetId })
+
+/** Moves the payday of several budgets at once (Settings > Payday). Rules from tomorrow on are rewritten;
+ *  a row on the same start day keeps its id, so the unique (budget, effective_from) index never clashes. */
+export async function changePaydays(l: Ledger, budgetIds: string[], change: PaydayChange, profile?: Profile): Promise<void> {
+  const ts = stamp()
+  const now = new Date().toISOString()
+  const from = dayAfter(today())
+  const entries: PushEntry[] = []
+  if (profile && change.kind === 'onward' && profile.default_payday_day !== change.paydayDay) {
+    entries.push({ table: 'profiles', row: { ...profile, default_payday_day: change.paydayDay, updated_at: ts } })
+  }
+  for (const id of budgetIds) {
+    const rows = l.paydays.filter((p) => p.budget_id === id && !p.deleted_at)
+    if (!rows.length) continue
+    const next = applyPaydayChange(rulesOf(rows), change, today()).filter((r) => r.effectiveFrom >= from)
+    const reused = new Set<string>()
+    for (const r of next) {
+      const same = rows.find((p) => p.effective_from === r.effectiveFrom)
+      if (same) reused.add(same.id)
+      entries.push({ table: 'budget_paydays', row: { id: same?.id ?? newId(), budget_id: id, effective_from: r.effectiveFrom, payday_day: r.paydayDay, to_friday: r.toFriday, deleted_at: null, updated_at: ts } satisfies BudgetPayday })
+    }
+    for (const p of rows) if (p.effective_from >= from && !reused.has(p.id)) entries.unshift({ table: 'budget_paydays', row: { ...p, deleted_at: now, updated_at: ts } })
+  }
+  if (entries.length) await push(entries)
+}
