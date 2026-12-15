@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { localPref } from '../../app/localPref'
@@ -27,6 +27,7 @@ export function AppShell() {
   const top = navModePref.use() === 'top'
   const { pathname } = useLocation()
   const foldLabel = top ? 'Move the menu to the side' : 'Move the menu to the top'
+  const compact = useScrollCompact()
 
   return (
     <div className={`min-h-full ${top ? 'lg:pt-24' : 'lg:pl-64'}`}>
@@ -57,20 +58,22 @@ export function AppShell() {
       </main>
 
       <Link to="/tx/new?type=expense" aria-label="Add expense"
-        className="fixed right-5 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] grid h-14 w-14 place-items-center rounded-full bg-lime text-text shadow-lg lg:bottom-8 lg:right-8">
+        data-compact={compact}
+        className="pk-press fixed right-5 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5rem)] z-30 grid h-14 w-14 place-items-center rounded-full bg-lime text-text shadow-lg transition-[bottom] duration-300 ease-[var(--ease-spring)] data-[compact=true]:bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+3.75rem)] lg:bottom-8 lg:right-8 lg:data-[compact=true]:bottom-8">
         {icon(<path d="M12 5v14M5 12h14" />)}
       </Link>
 
-      {/* Phones: bottom tab bar */}
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
-        <ul className="mx-auto grid max-w-lg grid-cols-5">
+      {/* Phones: a floating frosted tab bar that shrinks to a pill while you scroll down, as in nihongo-dojo */}
+      <nav aria-label="Main" data-compact={compact}
+        className="group pk-glass fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto max-w-lg rounded-3xl border border-border/70 shadow-[0_6px_24px_rgb(0_0_0/0.10)] transition-all duration-300 ease-[var(--ease-spring)] data-[compact=true]:inset-x-12 data-[compact=true]:max-w-sm data-[compact=true]:rounded-full lg:hidden">
+        <ul className="grid grid-cols-5">
           {TABS.map((t) => (
             <li key={t.to}>
-              <NavLink to={t.to} end={t.to === '/'}
-                className={({ isActive }) => `flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium ${isActive ? 'text-text' : 'text-muted'}`}>
+              <NavLink to={t.to} end={t.to === '/'} aria-label={t.label}
+                className={({ isActive }) => `flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-all duration-300 group-data-[compact=true]:min-h-12 group-data-[compact=true]:gap-0 ${isActive ? 'text-text' : 'text-muted'}`}>
                 {({ isActive }) => (<>
-                  <span className={`grid h-8 w-12 place-items-center rounded-full ${isActive ? 'bg-lime' : ''}`}>{t.icon}</span>
-                  {t.label}
+                  <span className={`grid h-8 w-12 place-items-center rounded-full transition-all duration-300 group-data-[compact=true]:w-10 ${isActive ? 'bg-lime' : ''}`}>{t.icon}</span>
+                  <span aria-hidden className="max-h-4 overflow-hidden transition-all duration-300 group-data-[compact=true]:max-h-0 group-data-[compact=true]:opacity-0">{t.label}</span>
                 </>)}
               </NavLink>
             </li>
@@ -79,6 +82,28 @@ export function AppShell() {
       </nav>
     </div>
   )
+}
+
+/** Phones: shrink the tab bar while scrolling down (like Safari); grow it back on scroll up or near the top. */
+function useScrollCompact(): boolean {
+  const [compact, setCompact] = useState(false)
+  const { pathname } = useLocation()
+  const [path, setPath] = useState(pathname)
+  if (path !== pathname) { setPath(pathname); setCompact(false) }
+  useEffect(() => {
+    let last = window.scrollY
+    const onScroll = () => {
+      const y = window.scrollY
+      const d = y - last
+      if (y < 40) setCompact(false)
+      else if (d > 6) setCompact(true)
+      else if (d < -6) setCompact(false)
+      if (Math.abs(d) > 6 || y < 40) last = y
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+  return compact
 }
 
 /** Switches side <-> top with a morph: the menu reshapes and each tab glides to its new place (View Transitions).
