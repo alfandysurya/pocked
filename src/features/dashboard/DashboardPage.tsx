@@ -1,7 +1,8 @@
 // Dashboard (FR-5.2–5.4, FR-3.6) with CSV and PDF export (FR-6). State lives in the URL:
 // /dashboard?offset=0&filter=all&view=period|trend. Lazy-loaded with Recharts; the PDF code loads
 // on first export.
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import { Card } from '../../ui/Card'
 import { PillButton } from '../../ui/PillButton'
@@ -123,31 +124,49 @@ const ACCENTS = {
   topup: { card: { background: 'color-mix(in srgb, var(--lime) 14%, var(--surface))', borderColor: 'color-mix(in srgb, var(--lime) 45%, var(--border))' }, dot: 'bg-lime text-ink', text: 'text-lime-strong', icon: arrow('M12 5v14M19 12l-7 7-7-7') },
 }
 
-/** A tile label with an (i) button: tapping it floats a short explanation over the tile; tap anywhere to close. */
+/** A tile label with a small info button. Tapping it shows a tooltip card under the icon, pointing at it, kept inside
+ *  the screen; it is portalled to <body> so neighbouring tiles can't cover it. Tap anywhere, scroll or Escape to close. */
 function InfoLabel({ label, info, children }: { label: string; info: string; children?: ReactNode }) {
-  const [open, setOpen] = useState(false)
+  const [at, setAt] = useState<{ left: number; arrow: number; above: boolean; y: number } | null>(null)
+  const btn = useRef<HTMLButtonElement>(null)
   const id = useId()
+  const open = at !== null
+  const toggle = () => {
+    if (open || !btn.current) return setAt(null)
+    const r = btn.current.getBoundingClientRect()
+    const w = Math.min(272, window.innerWidth - 24)
+    const left = Math.min(Math.max(r.left + r.width / 2 - w / 2, 12), window.innerWidth - w - 12)
+    // Above the icon, so the figure stays visible; below it when the tile is near the top of the screen
+    const above = r.top > 170
+    setAt({ left, arrow: r.left + r.width / 2 - left, above, y: above ? window.innerHeight - r.top + 6 : r.bottom + 6 })
+  }
   useEffect(() => {
     if (!open) return
-    const close = () => setOpen(false)
+    const close = () => setAt(null)
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
     // Next tick, so the tap that opened it doesn't close it
-    const t = setTimeout(() => document.addEventListener('click', close), 0)
+    const t = setTimeout(() => { document.addEventListener('click', close); window.addEventListener('scroll', close, { passive: true }) }, 0)
     document.addEventListener('keydown', onKey)
-    return () => { clearTimeout(t); document.removeEventListener('click', close); document.removeEventListener('keydown', onKey) }
+    return () => { clearTimeout(t); document.removeEventListener('click', close); window.removeEventListener('scroll', close); document.removeEventListener('keydown', onKey) }
   }, [open])
   return (
-    <div className="relative flex items-center gap-2 text-sm text-muted">
+    <div className="flex items-center gap-2 text-sm text-muted">
       {children}
       <span>{label}</span>
-      <button type="button" aria-expanded={open} aria-controls={id} aria-label={`What is ${label}?`} onClick={() => setOpen((o) => !o)}
-        className={`-m-2 ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-full ${open ? 'text-text' : ''}`}>
-        <span aria-hidden className={`grid h-5 w-5 place-items-center rounded-full border text-[11px] font-semibold italic leading-none ${open ? 'border-text bg-text text-on-text' : 'border-current'}`}>i</span>
+      <button ref={btn} type="button" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={`What is ${label}?`} onClick={toggle}
+        className={`-my-2 -mr-2 ml-auto grid h-9 w-9 shrink-0 place-items-center rounded-full transition-colors ${open ? 'text-text' : 'text-muted/70 hover:text-text'}`}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+          <circle cx="12" cy="12" r="9.5" /><path d="M12 11v5.5" /><path d="M12 7.6v.01" strokeWidth="2.6" />
+        </svg>
       </button>
-      {open ? (
-        <p id={id} role="note" className="pk-pop absolute top-full right-0 left-0 z-20 mt-2 rounded-2xl bg-text p-3 text-xs leading-snug text-on-text shadow-xl" style={{ transformOrigin: 'top right' }}>
-          {info}
-        </p>
+      {at ? createPortal(
+        <div id={id} role="tooltip" className="pk-pop fixed z-50 w-[min(17rem,calc(100vw-1.5rem))] rounded-2xl border border-border bg-surface px-4 py-3 shadow-[0_12px_32px_rgb(0_0_0/0.22)]"
+          style={{ left: at.left, ...(at.above ? { bottom: at.y } : { top: at.y }), transformOrigin: `${at.arrow}px ${at.above ? '100%' : '0'}` }}>
+          <span aria-hidden className={`absolute h-3 w-3 rotate-45 bg-surface ${at.above ? '-bottom-[7px] rounded-br-[3px] border-r border-b' : '-top-[7px] rounded-tl-[3px] border-t border-l'} border-border`} style={{ left: at.arrow - 6 }} />
+          <p className="text-sm font-semibold text-text">{label}</p>
+          <p className="mt-0.5 text-[13px] leading-snug text-muted">{info}</p>
+        </div>,
+        document.body,
       ) : null}
     </div>
   )
