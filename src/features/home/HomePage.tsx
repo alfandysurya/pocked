@@ -11,11 +11,16 @@ import { push, stamp, syncNow } from '../../data/sync'
 import { useSession } from '../../data/session'
 import type { Notice } from '../../data/types'
 import { BudgetCard, PeriodChip } from '../budgets/parts'
+import { AnimatedAmount } from '../../ui/AnimatedAmount'
+import { ConflictBanner, usePendingCount } from '../sync/SyncParts'
+import { useOnline } from '../../ui/useOnline'
+import { InviteCards } from '../members/InviteCards'
+import { UnallocatedBanner } from '../plan/UnallocatedBanner'
 
 export default function HomePage() {
   const l = useLedger()
   return (
-    <div className="flex flex-col gap-4">
+    <div className="pk-stagger flex flex-col gap-4">
       <header className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Home</h1>
         <SyncStatus />
@@ -32,15 +37,21 @@ export default function HomePage() {
 
 export function SyncStatus() {
   const { syncing, syncError, lastSyncedAt } = useSession()
+  const pending = usePendingCount()
+  const online = useOnline()
   if (!supabaseConfigured) return null
+  const waiting = pending ? `${pending} change${pending === 1 ? '' : 's'} waiting to sync` : ''
+  if (!online) {
+    return <span className="rounded-full bg-track px-3 py-1 text-xs font-medium text-muted" aria-live="polite">Offline{waiting ? ` · ${waiting}` : ''}</span>
+  }
   if (syncError) {
     return (
       <button type="button" onClick={() => void syncNow()} className="rounded-full bg-danger/10 px-3 py-1 text-xs font-medium text-danger-strong" title={syncError}>
-        Not synced · Retry
+        {waiting || 'Not synced'} · Retry
       </button>
     )
   }
-  return <span className="text-xs text-muted" aria-live="polite">{syncing ? 'Syncing…' : lastSyncedAt ? 'Up to date' : ''}</span>
+  return <span className="text-xs text-muted" aria-live="polite">{waiting || (syncing ? 'Syncing…' : lastSyncedAt ? 'Up to date' : '')}</span>
 }
 
 function Budgets({ l }: { l: Ledger }) {
@@ -62,13 +73,16 @@ function Budgets({ l }: { l: Ledger }) {
 
   return (
     <>
+      <ConflictBanner />
       <Notices l={l} />
+      <InviteCards l={l} />
+      <UnallocatedBanner l={l} />
       <Card>
         <div className="flex items-start justify-between gap-3">
           <p className="text-sm text-muted">Remaining this period</p>
           {first && last ? <PeriodChip start={first} end={last} note={starts.size > 1 || ends.size > 1 ? 'budget periods differ' : undefined} /> : null}
         </div>
-        <p className={`amount mt-2 text-4xl font-semibold ${total < 0 ? 'text-danger-strong' : ''}`}>{formatIdr(total)}</p>
+        <p className={`amount mt-2 text-4xl font-semibold ${total < 0 ? 'text-danger-strong' : ''}`}><AnimatedAmount value={total} /></p>
         <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
           <div><p className="text-muted">Top-ups</p><p className="amount font-medium text-lime-strong">{formatIdr(topups)}</p></div>
           <div><p className="text-muted">Spent</p><p className="amount font-medium">{formatIdr(spent)}</p></div>
@@ -76,6 +90,7 @@ function Budgets({ l }: { l: Ledger }) {
         <div className="mt-4 flex flex-wrap gap-2">
           <PillLink to="/tx/new?type=expense" variant="primary">Add expense</PillLink>
           <PillLink to="/tx/new?type=topup">Add top-up</PillLink>
+          {active.length > 1 ? <PillLink to="/tx/new?type=move">Move money</PillLink> : null}
         </div>
       </Card>
 
@@ -89,8 +104,8 @@ function Budgets({ l }: { l: Ledger }) {
           <p className="text-sm text-muted">A budget is a pocket of money that refills every payday. Create one for groceries, bills or savings, then log what you spend from it.</p>
         </Card>
       ) : (
-        <div className="grid gap-3 md:grid-cols-2">
-          {rows.map(({ b, s }) => <BudgetCard key={b.id} l={l} b={b} s={s} />)}
+        <div className="pk-stagger grid gap-3 md:grid-cols-2">
+          {rows.map(({ b, s }, i) => <BudgetCard key={b.id} l={l} b={b} s={s} index={i} />)}
         </div>
       )}
       {archivedCount > 0 ? <Link to="/budgets/archived" className="text-center text-sm font-medium underline">Archived budgets ({archivedCount})</Link> : null}

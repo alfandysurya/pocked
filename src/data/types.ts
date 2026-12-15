@@ -42,6 +42,9 @@ export type Carry = Synced & {
   id: string; budget_id: string; period_start: Ymd; kind: 'carry' | 'move' | 'close'; to_budget_id: string | null
   amount: number; lands_on: Ymd | null; deleted_at: string | null
 }
+export type Income = Synced & {
+  id: string; user_id: string; period_start: Ymd; amount: number; deleted_at: string | null
+}
 export type Notice = Synced & {
   id: string; user_id: string; kind: 'move_fallback' | 'removed' | 'invite_at_cap'; budget_id: string | null
   payload: Record<string, string>; read_at: string | null

@@ -3,9 +3,10 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthGate } from './features/auth/AuthGate'
 import { AppShell } from './features/shell/AppShell'
 import HomePage from './features/home/HomePage'
-import ComingSoon from './features/placeholder/ComingSoon'
 import TxFormPage from './features/tx/TxFormPage'
 import BudgetDetailPage from './features/budgets/BudgetDetailPage'
+import { Toaster } from './ui/Toast'
+import { GlowDefs } from './ui/GlowDefs'
 
 const SettingsPage = lazy(() => import('./features/settings/SettingsPage'))
 const CategoriesPage = lazy(() => import('./features/categories/CategoriesPage'))
@@ -13,6 +14,9 @@ const TxListPage = lazy(() => import('./features/tx/TxListPage'))
 const BudgetFormPage = lazy(() => import('./features/budgets/BudgetFormPage'))
 const MembersPage = lazy(() => import('./features/members/MembersPage'))
 const ArchiveBudgetPage = lazy(() => import('./features/budgets/ArchivePages').then((m) => ({ default: m.ArchiveBudgetPage })))
+const ConflictsPage = lazy(() => import('./features/sync/ConflictsPage'))
+const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'))
+const PlanPage = lazy(() => import('./features/plan/PlanPage'))
 const ArchivedBudgetsPage = lazy(() => import('./features/budgets/ArchivePages').then((m) => ({ default: m.ArchivedBudgetsPage })))
 
 export function App() {
@@ -32,15 +36,18 @@ export function App() {
               <Route path="/budgets/:id/edit" element={<BudgetFormPage />} />
               <Route path="/budgets/:id/members" element={<MembersPage />} />
               <Route path="/budgets/:id/archive" element={<ArchiveBudgetPage />} />
-              <Route path="/plan" element={<ComingSoon title="Plan" milestone="M3">Allocate every rupiah of your income across your budgets.</ComingSoon>} />
-              <Route path="/dashboard" element={<ComingSoon title="Dashboard" milestone="M2">Charts by payday period, with CSV and PDF export in M3.</ComingSoon>} />
+              <Route path="/plan" element={<PlanPage />} />
+              <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/conflicts" element={<ConflictsPage />} />
               <Route path="/settings/categories/:type" element={<CategoriesPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>
         </Suspense>
       </BrowserRouter>
+      <Toaster />
+      <GlowDefs />
     </AuthGate>
   )
 }

@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom'
 import { Card } from '../../ui/Card'
 import { ProgressBar } from '../../ui/ProgressBar'
+import { AnimatedAmount } from '../../ui/AnimatedAmount'
 import { formatIdr } from '../../domain/money'
 import { formatRange } from '../../domain/dates'
 import { achievedPct, type PeriodSummary } from '../../domain/summary'
 import { membersOf, nameOf, type Ledger } from '../../data/hooks'
-import type { Budget, Transaction } from '../../data/types'
+import type { Budget, Category, Transaction } from '../../data/types'
+import { BudgetIcon, colorCss } from '../../ui/palette'
 
 export function PeriodChip({ start, end, note }: { start: string; end: string; note?: string }) {
   return (
@@ -15,36 +17,66 @@ export function PeriodChip({ start, end, note }: { start: string; end: string; n
   )
 }
 
-export function SharedBadge({ l, budgetId }: { l: Ledger; budgetId: string }) {
-  const n = membersOf(l, budgetId).length
-  return n > 1
-    ? <span className="rounded-full bg-yellow/60 px-2 py-0.5 text-xs font-medium">Shared · {n}</span>
-    : <span className="rounded-full bg-track px-2 py-0.5 text-xs font-medium text-muted">Private</span>
+function initials(l: Ledger, userId: string): string {
+  const p = l.profiles.get(userId)
+  const base = (p?.display_name || p?.email?.split('@')[0] || '?').trim()
+  const words = base.split(/[\s._-]+/).filter(Boolean)
+  return ((words.length > 1 ? words[0][0] + words[1][0] : base.slice(0, 2)) || '?').toUpperCase()
 }
 
-/** Icon-free card: name, sharing, "Rp 750.000 left of Rp 1.000.000", bar of what is spent. */
-export function BudgetCard({ l, b, s }: { l: Ledger; b: Budget; s: PeriodSummary | null }) {
+/** "Shared with" avatar row for a shared budget, a lock for a private one (FR-1.7). */
+export function SharedBadge({ l, budgetId }: { l: Ledger; budgetId: string }) {
+  const members = membersOf(l, budgetId)
+  if (members.length <= 1) {
+    return (
+      <span role="img" aria-label="Private" title="Private" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-track text-muted">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" />
+        </svg>
+      </span>
+    )
+  }
+  const others = members.filter((m) => m.user_id !== l.me)
+  const shown = others.slice(0, 3)
+  const label = `Shared with ${others.map((m) => nameOf(l, m.user_id)).join(', ')}`
+  return (
+    <span role="img" aria-label={label} title={label} className="flex shrink-0 items-center">
+      {shown.map((m, i) => (
+        <span key={m.user_id} aria-hidden className={`grid h-8 w-8 place-items-center rounded-full border-2 border-surface text-[11px] font-semibold ${['bg-yellow', 'bg-orange', 'bg-lime'][i % 3]} ${i ? '-ml-2' : ''}`}>
+          {initials(l, m.user_id)}
+        </span>
+      ))}
+      {others.length > shown.length ? <span aria-hidden className="-ml-2 grid h-8 w-8 place-items-center rounded-full border-2 border-surface bg-track text-[11px] font-semibold">+{others.length - shown.length}</span> : null}
+    </span>
+  )
+}
+
+/** Card: icon, name, sharing, "Rp 750.000 left of Rp 1.000.000", bar of what is spent. */
+export function BudgetCard({ l, b, s, index = 0 }: { l: Ledger; b: Budget; s: PeriodSummary | null; index?: number }) {
   const category = l.categories.find((c) => c.id === b.category_id)?.name
   // "+% achieved" is for move targets that keep filling past their amount (FR-2.8)
   const isTarget = l.budgets.some((x) => x.move_to_budget_id === b.id && !x.archived_at)
   const pct = s && isTarget ? achievedPct(s.remainder, s.amount) : null
   return (
     <Link to={`/budgets/${b.id}`} className="block rounded-card focus-visible:outline-offset-4">
-      <Card className="flex flex-col gap-3 transition hover:border-text/30">
+      <Card className="pk-lift flex flex-col gap-3 hover:border-text/30">
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="truncate text-lg font-semibold">{b.name}</p>
-            <p className="text-xs text-muted">{category ?? 'Budget'}{b.archived_at ? ' · archived' : ''}</p>
+          <div className="flex min-w-0 items-center gap-3">
+            <BudgetIcon icon={b.icon} color={b.color} name={b.name} index={l.budgets.indexOf(b)} />
+            <div className="min-w-0">
+              <p className="truncate text-lg font-semibold">{b.name}</p>
+              <p className="text-xs text-muted">{category ?? 'Budget'}{b.archived_at ? ' · archived' : ''}</p>
+            </div>
           </div>
           <SharedBadge l={l} budgetId={b.id} />
         </div>
         {s ? (
           <>
             <p className="amount">
-              <span className={`text-xl font-semibold ${s.remainder < 0 ? 'text-danger-strong' : ''}`}>{formatIdr(s.remainder)}</span>
+              <AnimatedAmount value={s.remainder} className={`text-xl font-semibold ${s.remainder < 0 ? 'text-danger-strong' : ''}`} />
               <span className="text-sm text-muted"> left of {formatIdr(s.available)}</span>
             </p>
-            <ProgressBar value={s.spent + s.transfersOut} max={Math.max(s.available, 0)} label={`${b.name}: ${formatIdr(s.spent)} spent of ${formatIdr(s.available)}`} />
+            <ProgressBar value={s.spent + s.transfersOut} max={Math.max(s.available, 0)} index={index} label={`${b.name}: ${formatIdr(s.spent)} spent of ${formatIdr(s.available)}`} />
             <div className="flex justify-between text-xs text-muted">
               <span>{formatIdr(s.spent)} spent</span>
               {pct !== null ? <span className="font-semibold text-lime-strong">+{pct}% achieved</span> : <span>{formatRange(s.period.start, s.period.end)}</span>}
@@ -82,20 +114,31 @@ export function Breakdown({ s }: { s: PeriodSummary }) {
   )
 }
 
+/** A category's colour; uncoloured ones rotate through the palette by their place in the list. */
+export function categoryColor(l: Ledger, c: Category): string {
+  const list = l.categories.filter((x) => x.owner_id === c.owner_id && x.type === c.type)
+  return colorCss(c.color, list.indexOf(c))
+}
+
 const dayFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 export const formatDay = (d: string) => dayFmt.format(new Date(d + 'T00:00:00Z'))
 
 /** Category, note, budget, who, date, signed amount. */
 export function TxItem({ l, t, showBudget = true }: { l: Ledger; t: Transaction; showBudget?: boolean }) {
   const cat = l.categories.find((c) => c.id === t.category_id)
-  const label = t.type === 'transfer_in' ? 'Moved in' : t.type === 'transfer_out' ? 'Moved out' : cat ? `${cat.name}${cat.archived_at ? ' (removed)' : ''}` : 'Uncategorised'
+  // A transfer names the other budget when the user can see it
+  const other = t.transfer_id ? l.byId.get(l.transactions.find((x) => x.transfer_id === t.transfer_id && x.id !== t.id)?.budget_id ?? '')?.name : undefined
+  const label = t.type === 'transfer_in' ? (other ? `Moved from ${other}` : 'Moved in')
+    : t.type === 'transfer_out' ? (other ? `Moved to ${other}` : 'Moved out')
+      : cat ? `${cat.name}${cat.archived_at ? ' (removed)' : ''}` : 'Uncategorised'
   const plus = t.type === 'topup' || t.type === 'transfer_in'
   const budget = l.byId.get(t.budget_id)?.name
   const meta = [showBudget ? budget : null, nameOf(l, t.created_by), formatDay(t.date)].filter(Boolean).join(' · ')
   const body = (
     <div className="flex items-center gap-3 py-3">
-      <span aria-hidden className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-semibold ${plus ? 'bg-lime/40' : 'bg-track'}`}>
-        {label.slice(0, 1)}
+      <span aria-hidden className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-semibold ${cat ? '' : plus ? 'bg-lime/40' : 'bg-track'}`}
+        style={cat ? { background: categoryColor(l, cat) } : undefined}>
+        {t.type.startsWith('transfer') ? '⇄' : label.slice(0, 1)}
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{t.note || label}</p>
@@ -104,5 +147,5 @@ export function TxItem({ l, t, showBudget = true }: { l: Ledger; t: Transaction;
       <p className={`amount shrink-0 font-semibold ${plus ? 'text-lime-strong' : ''}`}>{plus ? '+' : '−'}{formatIdr(t.amount)}</p>
     </div>
   )
-  return t.type.startsWith('transfer') ? body : <Link to={`/tx/${t.id}`} className="block rounded-input hover:bg-canvas">{body}</Link>
+  return <Link to={`/tx/${t.id}`} className="block rounded-input hover:bg-canvas">{body}</Link>
 }
