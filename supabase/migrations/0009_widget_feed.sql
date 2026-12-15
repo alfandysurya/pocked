@@ -79,27 +79,15 @@ begin
   return next;
 end $$;
 
--- The feed. Anyone holding a working key gets that person's active budgets and goals (their own and the
--- ones shared with them), as on Home. `today` lets the phone pass its own date; it defaults to Jakarta time.
-create or replace function public.widget_summary(key text, today date default null) returns jsonb
-language plpgsql security definer set search_path = public as $$
-declare
-  wk widget_keys; d date := coalesce(today, (now() at time zone 'Asia/Jakarta')::date);
-  out jsonb := '[]'; b record; p record; s record;
+-- What is left in each of a person's active budgets and goals (their own and the ones shared with them, as on Home)
+-- in the period containing d. Shared by the widget feed and by signed-in clients such as the Claude connector.
+create or replace function public.summary_of(uid uuid, d date) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare out jsonb := '[]'; b record; p record; s record;
 begin
-  if key is null or key !~ '^pkw_[A-Za-z0-9_-]{43}$' then
-    raise exception 'bad_key' using errcode = '28000';
-  end if;
-  select * into wk from widget_keys
-  where key_hash = encode(extensions.digest(key, 'sha256'), 'hex') and revoked_at is null;
-  if wk.id is null then raise exception 'bad_key' using errcode = '28000'; end if;
-  if wk.last_used_at is null or wk.last_used_at < now() - interval '1 hour' then
-    update widget_keys set last_used_at = now() where id = wk.id;
-  end if;
-
   for b in
     select bu.* from budgets bu join budget_members m on m.budget_id = bu.id
-    where m.user_id = wk.user_id and m.removed_at is null
+    where m.user_id = uid and m.removed_at is null
       and bu.archived_at is null and bu.deleted_at is null
     order by (bu.goal_amount is not null), bu.name
   loop
@@ -109,9 +97,9 @@ begin
     out := out || jsonb_build_object(
       'id', b.id, 'name', b.name, 'icon', b.icon, 'color', b.color,
       'kind', case when b.goal_amount is not null then 'goal' else 'budget' end,
-      'shared', b.owner_id <> wk.user_id
+      'shared', b.owner_id <> uid
                 or exists (select 1 from budget_members o where o.budget_id = b.id
-                           and o.user_id <> wk.user_id and o.removed_at is null),
+                           and o.user_id <> uid and o.removed_at is null),
       'period_start', p.start_date, 'period_end', p.end_date,
       'available', s.available, 'spent', s.spent, 'remaining', s.remainder,
       'provisional', s.provisional,
@@ -128,10 +116,38 @@ begin
                from jsonb_array_elements(out) x where x ->> 'kind' = 'budget'));
 end $$;
 
+-- The feed. Anyone holding a working key gets that person's summary. `today` lets the phone pass its own date;
+-- it defaults to Jakarta time.
+create or replace function public.widget_summary(key text, today date default null) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare wk widget_keys;
+begin
+  if key is null or key !~ '^pkw_[A-Za-z0-9_-]{43}$' then
+    raise exception 'bad_key' using errcode = '28000';
+  end if;
+  select * into wk from widget_keys
+  where key_hash = encode(extensions.digest(key, 'sha256'), 'hex') and revoked_at is null;
+  if wk.id is null then raise exception 'bad_key' using errcode = '28000'; end if;
+  if wk.last_used_at is null or wk.last_used_at < now() - interval '1 hour' then
+    update widget_keys set last_used_at = now() where id = wk.id;
+  end if;
+  return public.summary_of(wk.user_id, coalesce(today, (now() at time zone 'Asia/Jakarta')::date));
+end $$;
+
+-- The same summary for the signed-in person
+create or replace function public.budget_summary(today date default null) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not_signed_in' using errcode = 'P0001'; end if;
+  return public.summary_of(auth.uid(), coalesce(today, (now() at time zone 'Asia/Jakarta')::date));
+end $$;
+
 revoke execute on function
   public.create_widget_key(text), public.revoke_widget_key(uuid),
-  public.widget_period(uuid, date, date, int), public.widget_summary(text, date)
+  public.widget_period(uuid, date, date, int), public.summary_of(uuid, date),
+  public.widget_summary(text, date), public.budget_summary(date)
   from public, anon, authenticated;
-grant execute on function public.create_widget_key(text), public.revoke_widget_key(uuid) to authenticated;
+grant execute on function public.create_widget_key(text), public.revoke_widget_key(uuid), public.budget_summary(date)
+  to authenticated;
 -- The widget has no session: it calls with the public anon key plus its own key
 grant execute on function public.widget_summary(text, date) to anon, authenticated;

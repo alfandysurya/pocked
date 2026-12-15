@@ -1,7 +1,7 @@
 -- Widget keys and the read-only widget feed.
 begin;
 \ir fixtures.psql
-select plan(18);
+select plan(20);
 
 -- A budget of the owner whose first period is the current one: Rp 500.000, a top-up and an expense today
 create function pg_temp.fresh_budget() returns uuid language plpgsql as $$
@@ -78,6 +78,14 @@ select pg_temp.login('55555555-5555-5555-5555-555555555555');
 create temp table k3 as select create_widget_key('Phone') as gone_key;
 select pg_temp.logout();
 select is((select pg_temp.feed(gone_key) -> 'budgets' from k3), '[]'::jsonb, 'a removed member sees nothing');
+
+-- Signed in, the same summary comes without a key; anon gets nothing
+select pg_temp.login('11111111-1111-1111-1111-111111111111');
+select is(budget_summary(current_date), (select pg_temp.feed((select owner_key from k)))::jsonb, 'budget_summary matches the feed');
+select pg_temp.logout();
+select pg_temp.login(null);
+select throws_ok($$ select budget_summary() $$, '42501', null, 'anon cannot call budget_summary');
+select pg_temp.logout();
 
 -- Bad and turned-off keys
 select throws_ok($$ select pg_temp.feed('pkw_' || repeat('a', 43)) $$, '28000', 'bad_key', 'an unknown key is refused');
