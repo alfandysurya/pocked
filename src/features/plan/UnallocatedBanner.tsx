@@ -4,6 +4,7 @@ import { today } from '../../data/session'
 import type { Ledger } from '../../data/hooks'
 import { localPref } from '../../app/localPref'
 import { planFor } from './model'
+import { useIncomeMask } from '../../ui/hideIncome'
 
 /** The banner the user closed, as "period start|gap". It comes back in a new period or when the gap changes. */
 const dismissedPref = localPref<string>('pocked-unallocated-closed', '', (r) => r, (v) => v)
@@ -13,6 +14,7 @@ export function UnallocatedBanner({ l }: { l: Ledger }) {
   const plan = planFor(l, today())
   const dismissed = dismissedPref.use()
   const gap = plan.allocation.unallocated
+  const mask = useIncomeMask()
   const key = `${plan.period.start}|${gap}`
   if (!plan.income || gap === 0 || dismissed === key) return null
   const over = gap < 0
@@ -20,7 +22,7 @@ export function UnallocatedBanner({ l }: { l: Ledger }) {
     <div className={`relative rounded-card border ${over ? 'border-danger/40 bg-danger/10' : 'border-yellow bg-yellow/30'}`}>
       <Link to="/plan" className="flex min-w-0 items-center justify-between gap-3 rounded-card p-4 pr-14">
         <span>
-          <span className={`amount block font-semibold ${over ? 'text-danger-strong' : ''}`}>{over ? `Over-allocated by ${formatIdr(-gap)}` : `Unallocated ${formatIdr(gap)}`}</span>
+          <span className={`amount block font-semibold ${over ? 'text-danger-strong' : ''}`}>{over ? `Over-allocated by ${mask(formatIdr(-gap))}` : `Unallocated ${mask(formatIdr(gap))}`}</span>
           <span className="text-sm text-muted">{over ? 'Your budgets add up to more than your income.' : 'Some of your income has no budget yet.'}</span>
         </span>
         <span className="shrink-0 text-sm font-semibold underline">Open plan</span>

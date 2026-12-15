@@ -5,7 +5,7 @@ import { PillButton } from '../../ui/PillButton'
 import { AmountInput, ErrorText, Field, PillLink, useAction } from '../../ui/forms'
 import { BudgetIcon } from '../../ui/palette'
 import { formatIdr, parseIdr } from '../../domain/money'
-import { formatRange } from '../../domain/dates'
+import { formatRange, ordinal } from '../../domain/dates'
 import { periodStartsIn } from '../../domain/plan'
 import { periodFor } from '../../domain/period'
 import { today } from '../../data/session'
@@ -14,6 +14,7 @@ import { formatDay } from '../budgets/parts'
 import { AllocationBar } from './AllocationBar'
 import { planFor, type Plan } from './model'
 import { saveIncome } from './actions'
+import { IncomeEye, useIncomeMask } from '../../ui/hideIncome'
 
 /** Plan view (FR-2.10): income for the plan period, allocated to budgets and contributions. */
 export default function PlanPage() {
@@ -32,7 +33,7 @@ export default function PlanPage() {
         </div>
       </header>
       <p className="-mt-2 text-sm text-muted">
-        Plan periods follow your usual payday ({l.profiles.get(l.me ?? '')?.default_payday_day ?? 25}). <Link to="/settings" className="font-medium underline">Change</Link>
+        {l.profiles.get(l.me ?? '')?.default_payday_day === 1 ? 'Plan periods follow the calendar month.' : `Plan periods follow your payday (the ${ordinal(l.profiles.get(l.me ?? '')?.default_payday_day ?? 25)}).`} <Link to="/settings" className="font-medium underline">Change</Link>
       </p>
       <IncomeCard key={`${plan.period.start}:${plan.income?.amount ?? ''}`} plan={plan} />
       <AllocationCard plan={plan} />
@@ -45,6 +46,7 @@ function IncomeCard({ plan }: { plan: Plan }) {
   const [editing, setEditing] = useState(plan.income === null)
   const [value, setValue] = useState(plan.income ? String(plan.income.amount) : '')
   const { busy, error, setError, run } = useAction()
+  const mask = useIncomeMask()
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const parsed = parseIdr(value)
@@ -56,7 +58,10 @@ function IncomeCard({ plan }: { plan: Plan }) {
       <Card className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm text-muted">Income this plan period</p>
-          <p className="amount mt-1 text-3xl font-semibold sm:text-4xl">{formatIdr(plan.income.amount)}</p>
+          <p className="mt-1 flex items-center gap-1">
+            <span className="amount text-3xl font-semibold sm:text-4xl">{mask(formatIdr(plan.income.amount))}</span>
+            <IncomeEye />
+          </p>
         </div>
         <PillButton variant="secondary" onClick={() => setEditing(true)}>Change</PillButton>
       </Card>
@@ -71,7 +76,7 @@ function IncomeCard({ plan }: { plan: Plan }) {
         </Field>
         {prev && !value ? (
           <button type="button" className="self-start text-sm font-medium underline" onClick={() => setValue(String(prev.amount))}>
-            Use {formatIdr(prev.amount)} from the period starting {formatDay(prev.period_start)}
+            Use {mask(formatIdr(prev.amount))} from the period starting {formatDay(prev.period_start)}
           </button>
         ) : null}
         <ErrorText>{error}</ErrorText>
@@ -86,9 +91,10 @@ function IncomeCard({ plan }: { plan: Plan }) {
 
 function AllocationCard({ plan }: { plan: Plan }) {
   const a = plan.allocation
+  const mask = useIncomeMask()
   const status = !plan.income ? { text: `${formatIdr(a.allocated)} planned`, sub: 'Enter your income to see what is left to allocate.', tone: '' }
-    : a.unallocated > 0 ? { text: `${formatIdr(a.unallocated)} unallocated`, sub: 'Give every rupiah a job: raise a budget or a contribution, or create a budget for it.', tone: '' }
-      : a.unallocated < 0 ? { text: `Over-allocated by ${formatIdr(-a.unallocated)}`, sub: 'Your budgets and contributions add up to more than your income.', tone: 'text-danger-strong' }
+    : a.unallocated > 0 ? { text: `${mask(formatIdr(a.unallocated))} unallocated`, sub: 'Give every rupiah a job: raise a budget or a contribution, or create a budget for it.', tone: '' }
+      : a.unallocated < 0 ? { text: `Over-allocated by ${mask(formatIdr(-a.unallocated))}`, sub: 'Your budgets and contributions add up to more than your income.', tone: 'text-danger-strong' }
         : { text: 'Every rupiah is allocated', sub: 'Your income matches your budgets and contributions exactly.', tone: 'text-lime-strong' }
   return (
     <Card className="flex flex-col gap-4">
@@ -99,7 +105,7 @@ function AllocationCard({ plan }: { plan: Plan }) {
       {a.segments.length ? <AllocationBar a={a} /> : null}
       <div className="grid grid-cols-2 gap-3 border-t border-border pt-3 text-sm">
         <div><p className="text-muted">Allocated</p><p className="amount font-medium">{formatIdr(a.allocated)}</p></div>
-        <div><p className="text-muted">Income</p><p className="amount font-medium">{plan.income ? formatIdr(a.income) : 'Not set'}</p></div>
+        <div><p className="flex items-center gap-1 text-muted">Income <IncomeEye className="-my-2 h-8 w-8" /></p><p className="amount font-medium">{plan.income ? mask(formatIdr(a.income)) : 'Not set'}</p></div>
       </div>
     </Card>
   )

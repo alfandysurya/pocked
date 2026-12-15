@@ -7,9 +7,13 @@ import { amountFor, type AmountRow } from './summary'
 
 export const DEFAULT_PAYDAY = 25
 
+/** The plan rule for a payday day of the month (null = 25), moved to Friday on a weekend. */
+export const planRule = (paydayDay: number | null | undefined): PaydayRule =>
+  ({ effectiveFrom: '2000-01-01', paydayDay: paydayDay ?? DEFAULT_PAYDAY, toFriday: true })
+
 /** The plan period containing `date` for a payday day of the month (null = 25). */
 export function planPeriod(date: Ymd, paydayDay: number | null | undefined): Period {
-  return periodFor(date, [{ effectiveFrom: '2000-01-01', paydayDay: paydayDay ?? DEFAULT_PAYDAY, toFriday: true }])
+  return periodFor(date, [planRule(paydayDay)])
 }
 
 /** Starts of the budget's periods that begin inside `plan` (usually one; none or two when paydays differ). */

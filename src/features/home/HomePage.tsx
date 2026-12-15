@@ -1,11 +1,14 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
+import { Sheet } from '../../ui/Sheet'
+import { ActionTiles, TILE_ICONS } from '../../ui/ActionTiles'
+import { currentPeriod, PaydayCard } from '../settings/PaydayCard'
 import { Link } from 'react-router-dom'
 import { Card } from '../../ui/Card'
 import { Logo } from '../../ui/Logo'
 import { Avatar } from '../../ui/Avatar'
 import { PillLink, useAction } from '../../ui/forms'
 import { formatIdr } from '../../domain/money'
-import { summarise, type PeriodSummary } from '../../domain/summary'
+import { summarise, summariseOffset, type PeriodSummary } from '../../domain/summary'
 import { today } from '../../data/session'
 import { supabaseConfigured } from '../../data/supabase'
 import { useLedger, type Ledger } from '../../data/hooks'
@@ -66,11 +69,17 @@ export function SyncStatus() {
 
 function Budgets({ l }: { l: Ledger }) {
   const [day] = useState(today)
+  // 0 = the current period; -1, -2 … step back one period at a time, per budget, like the budget page.
+  const [offset, setOffset] = useState(0)
   const active = l.budgets.filter((b) => !b.archived_at)
-  const rows = active.map((b) => {
+  const all = active.map((b) => {
     const input = l.inputs.get(b.id)
-    return { b, s: input ? summarise(input, day) : null }
+    const s = input ? (offset === 0 ? summarise(input, day) : summariseOffset(input, day, offset)) : null
+    // A budget that did not exist yet in that period drops out of the past view.
+    return { b, s, existed: !s || s.period.end >= b.first_period_start }
   })
+  const rows = all.filter((r) => r.existed)
+  const canGoBack = all.some((r) => r.s && r.s.period.start > r.b.first_period_start)
   const ready = rows.map((r) => r.s).filter((s): s is PeriodSummary => s !== null)
   const total = ready.reduce((n, s) => n + s.remainder, 0)
   const topups = ready.reduce((n, s) => n + s.topups, 0)
@@ -88,20 +97,32 @@ function Budgets({ l }: { l: Ledger }) {
       <InviteCards l={l} />
       <UnallocatedBanner l={l} />
       <Card>
-        <div className="flex items-start justify-between gap-3">
-          <p className="text-sm text-muted">Remaining this period</p>
-          {first && last ? <PeriodChip start={first} end={last} note={starts.size > 1 || ends.size > 1 ? 'budget periods differ' : undefined} /> : null}
+        <div className="-mx-2 -mt-1 mb-2 flex items-center gap-1">
+          <button type="button" aria-label="Previous period" disabled={!canGoBack} onClick={() => setOffset(offset - 1)} className="pk-press grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-track disabled:opacity-30">‹</button>
+          {first && last ? (
+            <button type="button" onClick={() => setOffset(0)} disabled={offset === 0} aria-label={offset === 0 ? undefined : 'Back to this period'} className="min-w-0 rounded-full disabled:cursor-default">
+              <PeriodChip start={first} end={last} note={starts.size > 1 || ends.size > 1 ? 'budget periods differ' : offset === 0 ? 'now' : undefined} />
+            </button>
+          ) : null}
+          <button type="button" aria-label="Next period" disabled={offset >= 0} onClick={() => setOffset(offset + 1)} className="pk-press grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-track disabled:opacity-30">›</button>
+          <span className="flex-1" />
+          <PeriodSwitch l={l} />
         </div>
+        <p className="text-sm text-muted">{offset === 0 ? 'Remaining this period' : 'Remaining at the end of that period'}</p>
         <p className={`amount mt-2 text-4xl font-semibold ${total < 0 ? 'text-danger-strong' : ''}`}><AnimatedAmount value={total} /></p>
         <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
           <div><p className="text-muted">Top-ups</p><p className="amount font-medium text-lime-strong">{formatIdr(topups)}</p></div>
           <div><p className="text-muted">Spent</p><p className="amount font-medium">{formatIdr(spent)}</p></div>
         </div>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <PillLink to="/tx/new?type=expense" variant="primary">Add expense</PillLink>
-          <PillLink to="/tx/new?type=topup">Add top-up</PillLink>
-          {active.length > 1 ? <PillLink to="/tx/new?type=move">Move money</PillLink> : null}
-        </div>
+        {offset !== 0 ? (
+          <button type="button" onClick={() => setOffset(0)} className="mt-4 text-sm font-medium underline">Back to this period</button>
+        ) : (
+          <div className="mt-4 -mx-2"><ActionTiles bare label="Add" tiles={[
+            { to: '/tx/new?type=expense', label: 'Expense', icon: TILE_ICONS.expense, tone: 'danger' },
+            { to: '/tx/new?type=topup', label: 'Top-up', icon: TILE_ICONS.topup, tone: 'lime' },
+            ...(active.length > 1 ? [{ to: '/tx/new?type=move', label: 'Move', icon: TILE_ICONS.move }] : []),
+          ]} /></div>
+        )}
       </Card>
 
       <div className="flex items-center justify-between">
@@ -119,6 +140,27 @@ function Budgets({ l }: { l: Ledger }) {
         </div>
       )}
       {archivedCount > 0 ? <Link to="/budgets/archived" className="text-center text-sm font-medium underline">Archived budgets ({archivedCount})</Link> : null}
+    </>
+  )
+}
+
+/** A pill with the period setting (By month / By payday); it opens the same setting as Settings, in a sheet. */
+function PeriodSwitch({ l }: { l: Ledger }) {
+  const [open, setOpen] = useState(false)
+  const close = useCallback(() => setOpen(false), [])
+  const p = l.me ? l.profiles.get(l.me) : undefined
+  if (!p) return null
+  const { label } = currentPeriod(l, p)
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={`Budget period: ${label}. Change`} title={label}
+        className="pk-press grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted hover:bg-track hover:text-text">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
+          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+        </svg>
+      </button>
+      {open ? <Sheet title="Budget period" onClose={close}><PaydayCard l={l} p={p} inSheet /></Sheet> : null}
     </>
   )
 }

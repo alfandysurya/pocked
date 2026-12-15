@@ -1,25 +1,20 @@
 import { formatIdr } from '../../domain/money'
 import type { Allocation } from '../../domain/plan'
 import { ColorDot, colorCss } from '../../ui/palette'
+import { useIncomeMask } from '../../ui/hideIncome'
 
 /** One segmented bar of the budgets against income, a legend with shares, and the unallocated gap. */
 export function AllocationBar({ a }: { a: Allocation }) {
   const over = a.unallocated < 0
+  const mask = useIncomeMask()
   // When over-allocated the bar spans what is allocated, and a mark shows where income ends
   const incomeMark = over && a.allocated > 0 ? (a.income / a.allocated) * 100 : null
   const summary = a.income > 0
-    ? over ? `Over-allocated by ${formatIdr(-a.unallocated)}` : `${formatIdr(a.allocated)} of ${formatIdr(a.income)} allocated, ${formatIdr(a.unallocated)} unallocated`
+    ? over ? `Over-allocated by ${mask(formatIdr(-a.unallocated))}` : `${formatIdr(a.allocated)} of ${mask(formatIdr(a.income))} allocated, ${mask(formatIdr(a.unallocated))} unallocated`
     : `${formatIdr(a.allocated)} planned, no income entered`
   return (
     <div className="flex flex-col gap-3">
       <div role="img" aria-label={summary} className="relative">
-        <div aria-hidden className="absolute inset-0 flex">
-          {a.segments.map((s, i) => (
-            <div key={s.id} className="pk-spring-width h-full" style={{ width: `${s.pct}%` }}>
-              <div className="pk-grow-x pk-bar-glow rounded-full" style={{ background: colorCss(s.color, i), ['--i' as string]: i }} />
-            </div>
-          ))}
-        </div>
         <div className="pk-frost relative flex h-5 w-full overflow-hidden rounded-full">
           {a.segments.map((s, i) => (
             <div key={s.id} className="pk-spring-width h-full border-r-2 border-surface last:border-r-0" style={{ width: `${s.pct}%` }}>

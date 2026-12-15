@@ -5,11 +5,12 @@ import { Link } from 'react-router-dom'
 import { signOut, supabaseConfigured, useAuthState } from '../../data/auth'
 import { Card } from '../../ui/Card'
 import { PillButton } from '../../ui/PillButton'
-import { ErrorText, Field, Segmented, Select, TextInput, useAction } from '../../ui/forms'
+import { ErrorText, Field, Segmented, TextInput, useAction } from '../../ui/forms'
 import { setThemeChoice, themePref, type ThemeChoice } from '../../app/theme'
 import { useLedger } from '../../data/hooks'
 import { push, stamp } from '../../data/sync'
 import type { Profile } from '../../data/types'
+import { PaydayCard } from './PaydayCard'
 
 export default function SettingsPage() {
   return (
@@ -79,19 +80,18 @@ function Account() {
 function ProfileCard() {
   const l = useLedger()
   const p = l?.me ? l.profiles.get(l.me) : undefined
-  return p ? <ProfileForm key={p.user_id} p={p} /> : null
+  return p && l ? <><ProfileForm key={p.user_id} p={p} /><PaydayCard l={l} p={p} /></> : null
 }
 
 function ProfileForm({ p }: { p: Profile }) {
   const [name, setName] = useState(p.display_name ?? '')
-  const [payday, setPayday] = useState(p.default_payday_day ?? 25)
   const [saved, setSaved] = useState(false)
   const { busy, error, run } = useAction()
   const submit = (e: FormEvent) => {
     e.preventDefault()
     setSaved(false)
     void run(async () => {
-      await push([{ table: 'profiles', row: { ...p, display_name: name.trim() || null, default_payday_day: payday, updated_at: stamp() } }])
+      await push([{ table: 'profiles', row: { ...p, display_name: name.trim() || null, updated_at: stamp() } }])
       setSaved(true)
     })
   }
@@ -102,13 +102,6 @@ function ProfileForm({ p }: { p: Profile }) {
         <ProfilePhoto p={p} name={name} />
         <Field label="Your name" hint="Shown to people you share budgets with.">
           {(id) => <TextInput id={id} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />}
-        </Field>
-        <Field label="Usual payday" hint="New budgets start with this day of the month.">
-          {(id) => (
-            <Select id={id} value={payday} onChange={(e) => setPayday(Number(e.target.value))}>
-              {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => <option key={d} value={d}>{d}</option>)}
-            </Select>
-          )}
         </Field>
         <ErrorText>{error}</ErrorText>
         {saved ? <p role="status" className="text-sm text-lime-strong">Saved.</p> : null}
