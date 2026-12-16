@@ -64,8 +64,9 @@ select is((select (j -> 'totals' ->> 'spent')::bigint from f), 245000::bigint, '
 select isnt((select (select last_used_at from widget_keys where key_hash = encode(extensions.digest(owner_key, 'sha256'), 'hex')) from k),
   null, 'use is noted');
 
--- Next period: this period's leftover carries over provisionally
-select is((select pg_temp.item(pg_temp.feed((select owner_key from k), current_date + 40), 'Fun') ->> 'remaining')::bigint,
+-- Next period (the day after this one ends; a fixed +40 days can skip two paydays): this period's leftover carries over provisionally
+select is((select pg_temp.item(pg_temp.feed((select owner_key from k),
+    (select end_date + 1 from public.period_for('aaaaaaaa-0000-0000-0000-000000000009', current_date))), 'Fun') ->> 'remaining')::bigint,
   900000::bigint, 'an unclosed period carries its remainder');
 
 -- A member's key sees only the shared budget; a removed member sees nothing of it

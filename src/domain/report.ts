@@ -53,6 +53,8 @@ export type DashboardReport = {
   budgets: BudgetRow[]
   totals: Totals
   byExpenseCategory: CategoryRow[]
+  /** The same breakdown for each budget in the report, by budget id. */
+  expenseCategoryByBudget: Record<string, CategoryRow[]>
   byTopupCategory: CategoryRow[]
   daily: DayRow[]
   byMember: MemberGroup[]
@@ -154,6 +156,7 @@ export function dashboardReport(src: ReportSource, filter: BudgetFilter, today: 
   return {
     offset, filter, span, periodsDiffer, budgets: rows, totals,
     byExpenseCategory: byCategory(txs, 'expense', cats),
+    expenseCategoryByBudget: Object.fromEntries(rows.map((r) => [r.id, byCategory(txs.filter((t) => t.budget_id === r.id), 'expense', cats)])),
     byTopupCategory: byCategory(txs, 'topup', cats),
     daily, byMember,
     byBudgetCategory: [...groups.values()].sort((a, b) => b.spent - a.spent || a.label.localeCompare(b.label)),

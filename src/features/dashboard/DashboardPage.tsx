@@ -1,20 +1,23 @@
 // Dashboard (FR-5.2–5.4, FR-3.6) with CSV and PDF export (FR-6). State lives in the URL:
-// /dashboard?offset=0&filter=all&view=period|trend. Lazy-loaded with Recharts; the PDF code loads
+// /dashboard?offset=0&filter=all. Lazy-loaded with Recharts; the PDF code loads
 // on first export.
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import { Card } from '../../ui/Card'
 import { PillButton } from '../../ui/PillButton'
-import { ErrorText, Field, Segmented, Select, useAction } from '../../ui/forms'
+import { ErrorText, Field, Select, useAction } from '../../ui/forms'
 import { formatIdr } from '../../domain/money'
 import { formatRange } from '../../domain/dates'
 import { periodAtOffset } from '../../domain/summary'
 import { changePct, dashboardReport, formatShare as pctText, trend, type DashboardReport, type ReportSource, type Totals } from '../../domain/report'
 import { today } from '../../data/session'
 import { useLedger, type Ledger } from '../../data/hooks'
-import { PeriodChip } from '../budgets/parts'
-import { BudgetBars, BudgetBarsLegend, ChartCard, DailyChart, DataTable, HBarChart, TrendChart, shortDay, type TrendDatum } from './charts'
+import { PeriodChip, categoryColor } from '../budgets/parts'
+import { BudgetBarsLegend, ChartCard, DataTable, HBarChart, TrendChart, type TrendDatum } from './charts'
+import { Donut, foldSlices } from './Donut'
+import { BudgetIcon, colorCss } from '../../ui/palette'
+import { categoryIcon } from '../../ui/iconCatalog'
 import { canExport, filterName, personName, reportSource } from './source'
 
 
@@ -36,8 +39,7 @@ function Dashboard({ l }: { l: Ledger }) {
   const offset = Number.isInteger(rawOffset) && rawOffset <= 0 ? rawOffset : 0
   const rawFilter = params.get('filter') ?? 'all'
   const filter = ['all', 'private', 'shared'].includes(rawFilter) || src.budgets.some((b) => b.id === rawFilter) ? rawFilter : 'all'
-  const view = params.get('view') === 'trend' ? 'trend' : 'period'
-  const set = (next: Partial<Record<'offset' | 'filter' | 'view', string>>) => {
+  const set = (next: Partial<Record<'offset' | 'filter', string>>) => {
     const p = new URLSearchParams(params)
     for (const [k, v] of Object.entries(next)) p.set(k, v)
     setParams(p, { replace: true })
@@ -90,15 +92,10 @@ function Dashboard({ l }: { l: Ledger }) {
             )}
           </Field>
         </div>
-        <div className="lg:ml-auto lg:w-64">
-          <Segmented label="View" value={view} onChange={(v) => set({ view: v })}
-            options={[{ value: 'period', label: 'This period' }, { value: 'trend', label: 'Trend' }]} />
-        </div>
       </div>
 
-      {view === 'trend'
-        ? <TrendView src={src} filter={filter} day={day} offset={offset} />
-        : <PeriodView l={l} r={report} prev={previous.totals} hasPrev={previous.budgets.length > 0 && !atStart} />}
+      <PeriodView l={l} r={report} prev={previous.totals} hasPrev={previous.budgets.length > 0 && !atStart}
+        trendView={<TrendView src={src} filter={filter} day={day} offset={offset} />} />
 
       <ExportCard l={l} src={src} filter={filter} day={day} offset={offset} report={report} />
     </>
@@ -199,63 +196,106 @@ function StatTiles({ t, prev, hasPrev }: { t: Totals; prev: Totals; hasPrev: boo
   )
 }
 
-function PeriodView({ l, r, prev, hasPrev }: { l: Ledger; r: DashboardReport; prev: Totals; hasPrev: boolean }) {
-  const budgetRows = r.budgets.map((b) => ({
-    key: b.id, label: b.label, sub: r.periodsDiffer ? formatRange(b.summary.period.start, b.summary.period.end) : undefined,
-    available: b.summary.available, spent: b.summary.spent, remainder: b.summary.remainder,
-  }))
-  const groupRows = r.byBudgetCategory.map((g) => ({
-    key: g.id ?? 'none', label: g.label, sub: `${g.budgets} budget${g.budgets === 1 ? '' : 's'}`, available: g.available, spent: g.spent, remainder: g.remainder,
-  }))
+function PeriodView({ l, r, prev, hasPrev, trendView }: { l: Ledger; r: DashboardReport; prev: Totals; hasPrev: boolean; trendView: ReactNode }) {
   return (
     <>
       <StatTiles t={r.totals} prev={prev} hasPrev={hasPrev} />
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <ChartCard title="Budget vs actual" subtitle="Spent against what each budget had available this period"
-          table={<DataTable caption="Budget vs actual" numeric={[1, 2, 3, 4, 5]}
-            head={['Budget', 'Budgeted', 'Carried in', 'Top-ups', 'Spent', 'Remaining']}
-            rows={r.budgets.map((b) => ({
-              key: b.id, danger: b.summary.remainder < 0 ? [5] : [],
-              cells: [b.label, formatIdr(b.summary.amount), formatIdr(b.summary.carriedIn), formatIdr(b.summary.topups), formatIdr(b.summary.spent), formatIdr(b.summary.remainder)],
-            }))} />}>
-          <BudgetBarsLegend />
-          <BudgetBars rows={budgetRows} />
-        </ChartCard>
-
-        <ChartCard title="Spend by category" subtitle="Expenses grouped by expense category"
-          table={<DataTable caption="Spend by category" numeric={[1, 2]} head={['Category', 'Spent', 'Share']}
-            rows={r.byExpenseCategory.map((c) => ({ key: c.id ?? 'none', cells: [c.label, formatIdr(c.amount), pctText(c.share)] }))} />}>
-          <HBarChart data={r.byExpenseCategory} color="lime" label="Spent" />
-        </ChartCard>
-
-        <ChartCard title="Daily spending" subtitle={r.span ? `Each day from ${formatRange(r.span.start, r.span.end)}` : undefined} className="lg:col-span-2"
-          table={<DataTable caption="Daily spending" numeric={[1]} head={['Day', 'Spent']}
-            rows={r.daily.filter((d) => d.amount > 0).map((d) => ({ key: d.date, cells: [shortDay(d.date), formatIdr(d.amount)] }))} />}>
-          <DailyChart data={r.daily} />
-        </ChartCard>
-
-        <ChartCard title="Top-ups by category" subtitle="Money added, grouped by top-up category"
-          table={<DataTable caption="Top-ups by category" numeric={[1, 2]} head={['Category', 'Top-ups', 'Share']}
-            rows={r.byTopupCategory.map((c) => ({ key: c.id ?? 'none', cells: [c.label, formatIdr(c.amount), pctText(c.share)] }))} />}>
-          <HBarChart data={r.byTopupCategory} color="orange" label="Top-ups" />
-        </ChartCard>
-
-        <ChartCard title="By budget category" subtitle="Budgets grouped by their category, such as Needs and Wants"
-          table={<DataTable caption="By budget category" numeric={[1, 2, 3, 4]} head={['Budget category', 'Budgets', 'Available', 'Spent', 'Remaining']}
-            rows={r.byBudgetCategory.map((g) => ({ key: g.id ?? 'none', danger: g.remainder < 0 ? [4] : [], cells: [g.label, g.budgets, formatIdr(g.available), formatIdr(g.spent), formatIdr(g.remainder)] }))} />}>
-          <BudgetBars rows={groupRows} />
-        </ChartCard>
+        {r.budgets.length > 1 ? <BudgetBreakdown l={l} r={r} /> : null}
+        <CategoryBreakdown l={l} r={r} className={r.budgets.length > 1 ? '' : 'lg:col-span-2'} />
 
         {r.byMember.map((g) => (
-          <ChartCard key={g.budgetId} title={`Spend by member · ${g.label}`} subtitle="Expenses each member logged in this shared budget"
+          <ChartCard key={g.budgetId} title={`Who spent · ${g.label}`} subtitle="Expenses each member logged in this shared budget"
             table={<DataTable caption={`Spend by member in ${g.label}`} numeric={[1, 2]} head={['Member', 'Spent', 'Share']}
               rows={g.rows.map((m) => ({ key: m.userId, cells: [m.userId === l.me ? `${m.name} (you)` : m.name, formatIdr(m.amount), pctText(m.share)] }))} />}>
             <HBarChart data={g.rows.map((m) => ({ label: m.userId === l.me ? `${m.name} (you)` : m.name, amount: m.amount }))} color="lime" label="Spent" />
           </ChartCard>
         ))}
+
+        <div className="lg:col-span-2">{trendView}</div>
       </div>
     </>
+  )
+}
+
+/** Card shell for the two donuts: title, one-line subtitle, then the chart. */
+function PieCard({ title, subtitle, children, className = '' }: { title: string; subtitle: string; children: ReactNode; className?: string }) {
+  const id = useId()
+  return (
+    <Card className={`flex min-w-0 flex-col gap-4 ${className}`} aria-labelledby={id}>
+      <div>
+        <h2 id={id} className="text-lg font-medium">{title}</h2>
+        <p className="text-xs text-muted">{subtitle}</p>
+      </div>
+      {children}
+    </Card>
+  )
+}
+
+/** How the period's budgeted money is split across budgets; each row also shows what is left in it. */
+function BudgetBreakdown({ l, r }: { l: Ledger; r: DashboardReport }) {
+  const slices = r.budgets.map((b) => {
+    const budget = l.byId.get(b.id)
+    const index = budget ? l.budgets.indexOf(budget) : 0
+    const color = colorCss(budget?.color, index)
+    const s = b.summary
+    const usedPct = s.available > 0 ? Math.min(100, (s.spent / s.available) * 100) : s.spent > 0 ? 100 : 0
+    return {
+      key: b.id, label: b.label, amount: s.amount, color,
+      icon: <BudgetIcon icon={budget?.icon ?? null} color={budget?.color ?? null} name={b.name} index={index} size={28} />,
+      extra: (
+        <div className="flex items-center gap-2 pl-[38px]">
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-track">
+            <div className={`h-full rounded-full ${s.remainder < 0 ? 'bg-danger' : 'bg-text/70'}`} style={{ width: `${usedPct}%` }} />
+          </div>
+          <span className={`amount shrink-0 text-xs ${s.remainder < 0 ? 'font-semibold text-danger-strong' : 'text-muted'}`}>
+            {s.remainder < 0 ? `Over by ${formatIdr(-s.remainder)}` : `${formatIdr(s.remainder)} left`}
+          </span>
+        </div>
+      ),
+    }
+  }).filter((x) => x.amount > 0).sort((a, b) => b.amount - a.amount)
+  return (
+    <PieCard title="Budget breakdown" subtitle="How this period's budgeted money is split, and what is left in each">
+      {slices.length ? <Donut slices={slices} totalLabel="Budgeted" ariaLabel="Budget breakdown" />
+        : <p className="text-sm text-muted">No amounts budgeted in this period.</p>}
+    </PieCard>
+  )
+}
+
+/** Where the money went, by expense category: all budgets together, or one budget picked from the chips. */
+function CategoryBreakdown({ l, r, className }: { l: Ledger; r: DashboardReport; className?: string }) {
+  const [pick, setPick] = useState('all')
+  const withSpend = r.budgets.filter((b) => b.summary.spent > 0)
+  const chosen = r.budgets.length > 1 && withSpend.some((b) => b.id === pick) ? pick : 'all'
+  const rows = chosen === 'all' ? r.byExpenseCategory : r.expenseCategoryByBudget[chosen] ?? []
+  const cats = new Map(l.categories.map((c) => [c.id, c]))
+  const slices = foldSlices(rows.map((c, i) => {
+    const cat = c.id ? cats.get(c.id) : undefined
+    const color = cat ? categoryColor(l, cat) : 'color-mix(in srgb, var(--text-muted) 35%, var(--mix-light))'
+    const emoji = cat ? categoryIcon(cat) : null
+    return {
+      key: c.id ?? `none-${i}`, label: c.label, amount: c.amount, color,
+      icon: <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm" style={{ background: color }}>{emoji ?? ''}</span>,
+    }
+  }))
+  const name = chosen === 'all' ? (r.budgets.length > 1 ? 'all budgets' : r.budgets[0]?.label ?? '') : r.budgets.find((b) => b.id === chosen)?.label ?? ''
+  return (
+    <PieCard title="Spending by category" subtitle={`What the money in ${name} was spent on`} className={className}>
+      {r.budgets.length > 1 && withSpend.length > 1 ? (
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Budget">
+          {[{ id: 'all', label: 'All budgets' }, ...withSpend.map((b) => ({ id: b.id, label: b.label }))].map((o) => (
+            <button key={o.id} type="button" aria-pressed={chosen === o.id} onClick={() => setPick(o.id)}
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${chosen === o.id ? 'border-text bg-text text-on-text' : 'border-border hover:bg-canvas'}`}>
+              {o.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {slices.length ? <Donut key={chosen} slices={slices} totalLabel="Spent" ariaLabel={`Spending by category in ${name}`} />
+        : <p className="text-sm text-muted">Nothing spent in this period.</p>}
+    </PieCard>
   )
 }
 
@@ -269,7 +309,7 @@ function TrendView({ src, filter, day, offset }: { src: ReportSource; filter: st
     }
   })
   return (
-    <ChartCard title="Last 6 periods" subtitle="Spent against what was available, oldest on the left"
+    <ChartCard title="Last 6 periods" subtitle="Spent against what was available, oldest on the left. Ends at the period picked above"
       table={<DataTable caption="Totals of the last 6 periods" numeric={[1, 2, 3, 4]} head={['Period', 'Budgeted', 'Top-ups', 'Spent', 'Remaining']}
         rows={points.map((p) => ({
           key: String(p.offset), danger: p.totals.remainder < 0 ? [4] : [],
