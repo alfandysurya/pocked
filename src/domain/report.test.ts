@@ -59,6 +59,11 @@ describe('dashboardReport', () => {
     expect(r.byTopupCategory.map((c) => [c.label, c.amount])).toEqual([['Salary', 100_000]])
   })
 
+  it('breaks spend down by expense category within each budget', () => {
+    expect(r.expenseCategoryByBudget.groceries.map((c) => [c.label, c.amount, Math.round(c.share * 100)])).toEqual([['Food', 200_000, 80], ['Transport (removed)', 50_000, 20]])
+    expect(r.expenseCategoryByBudget.fun.map((c) => [c.label, c.amount, c.share])).toEqual([['Food', 1_200_000, 1]])
+  })
+
   it('lists every day of the span with its spending', () => {
     expect(r.daily).toHaveLength(30)
     expect(r.daily.find((d) => d.date === '2026-12-01')?.amount).toBe(250_000)
