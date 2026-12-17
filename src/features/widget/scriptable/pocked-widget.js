@@ -107,6 +107,51 @@ function bar(share, color, width) {
   if (share > 0) { d.addPath(path(Math.max(h, width * Math.min(1, share)))); d.setFillColor(color); d.fillPath() }
   return d.getImage()
 }
+// A ring: the track all round, then the share from 12 o'clock clockwise. Drawn at 3x for a crisp edge.
+function ring(share, size, line, color) {
+  const k = 3, d = new DrawContext()
+  d.size = new Size(size * k, size * k)
+  d.opaque = false
+  d.respectScreenScale = false
+  const r = (size * k - line * k) / 2, cx = (size * k) / 2
+  const arc = (from, to) => {
+    const p = new Path(), pts = []
+    for (let a = from; a <= to + 0.001; a += 2) { const t = ((a - 90) * Math.PI) / 180; pts.push(new Point(cx + r * Math.cos(t), cx + r * Math.sin(t))) }
+    p.addLines(pts); return p
+  }
+  d.setLineWidth(line * k)
+  d.addPath(arc(0, 360)); d.setStrokeColor(TRACK); d.strokePath()
+  const deg = Math.max(0, Math.min(1, share)) * 360
+  if (deg > 0) {
+    d.addPath(arc(0, deg)); d.setStrokeColor(color); d.strokePath()
+    // Round ends
+    for (const a of [0, deg]) {
+      const t = ((a - 90) * Math.PI) / 180, e = new Path()
+      e.addEllipse(new Rect(cx + r * Math.cos(t) - (line * k) / 2, cx + r * Math.sin(t) - (line * k) / 2, line * k, line * k))
+      d.addPath(e); d.setFillColor(color); d.fillPath()
+    }
+  }
+  return d.getImage()
+}
+
+// The ring with a figure and a label inside
+function hero(stack, share, color, figure, label, size, line, figureSize) {
+  const s = stack.addStack()
+  s.size = new Size(size, size)
+  s.backgroundImage = ring(share, size, line, color)
+  s.layoutVertically()
+  s.centerAlignContent()
+  const inner = s.addStack(); inner.layoutVertically(); inner.centerAlignContent()
+  const row1 = inner.addStack(); row1.addSpacer()
+  const f = text(row1, figure, figureSize, "bold", INK); f.minimumScaleFactor = 0.5; f.centerAlignText()
+  row1.addSpacer()
+  const row2 = inner.addStack(); row2.addSpacer()
+  const l = text(row2, label, 10, "regular", MUTED); l.centerAlignText()
+  row2.addSpacer()
+  s.setPadding(line + 6, line + 6, line + 6, line + 6)
+  return s
+}
+
 const spentShare = (b) => (b.available > 0 ? Math.max(0, b.spent / b.available) : b.spent > 0 ? 1 : 0)
 const goalShare = (g) => (g.goal_amount ? Math.max(0, g.remaining / g.goal_amount) : 0)
 
@@ -211,11 +256,12 @@ function budgetLine(stack, b, i, width, goal) {
   img.imageSize = new Size(w, 4)
 }
 
-function grid(stack, items, cols, width, draw) {
+// `flex` spreads the rows over the free height instead of a fixed gap
+function grid(stack, items, cols, width, draw, flex) {
   const gap = 6
   const w = Math.floor((width - gap * (cols - 1)) / cols)
   for (let r = 0; r < items.length; r += cols) {
-    if (r) stack.addSpacer(gap)
+    if (r) flex ? stack.addSpacer() : stack.addSpacer(gap)
     const row = stack.addStack()
     items.slice(r, r + cols).forEach(([item, i], k) => { if (k) row.addSpacer(gap); draw(row, item, i, w) })
   }
@@ -278,39 +324,41 @@ async function build() {
   const width = WIDTH[family] - PAD * 2
   const sum = goalsOnly ? saved : total
 
-  // Small: the total (or saved, for goals) and the first two rows
+  // The ring fills with the share still left (budgets) or saved (goals).
+  // Small: the ring with what is left in the middle, and the name of the tightest budget
+  const spentAll = goalsOnly ? (saved / Math.max(1, goals.reduce((n, [g]) => n + (g.goal_amount || 0), 0))) : Math.max(0, total) / Math.max(1, data.totals.available)
+  const ringColor = goalsOnly ? LIME : total < 0 ? RED : LIME
+  const figure = short(sum).replace("Rp ", "")
   if (family === "small") {
     brand(w)
-    w.addSpacer(8)
-    text(w, goalsOnly ? "Saved in goals" : "Left this period", 11, "regular", MUTED)
-    const t = text(w, short(sum), 24, "bold", sum < 0 ? RED : INK); t.minimumScaleFactor = 0.6
     w.addSpacer()
-    const shown = list.slice((page - 1) * 2, page * 2)
-    for (const [b, i] of shown) {
-      const row = w.addStack(); row.centerAlignContent()
-      chip(row, b, i, 16); row.addSpacer(5)
-      const n = text(row, b.name, 11, "regular", MUTED); n.minimumScaleFactor = 0.8
-      row.addSpacer(4)
-      text(row, short(b.remaining), 11, "semibold", !goalsOnly && b.remaining < 0 ? RED : INK)
-      w.addSpacer(4)
-    }
-    if (!shown.length) text(w, goalsOnly ? "No goals yet" : "No budgets yet", 11, "regular", MUTED)
+    const mid = w.addStack(); mid.addSpacer()
+    hero(mid, spentAll, ringColor, figure, goalsOnly ? "saved" : "left", 92, 9, 20)
+    mid.addSpacer()
+    w.addSpacer()
+    const tight = goalsOnly ? null : [...budgets].sort((a, z) => spentShare(z[0]) - spentShare(a[0]))[0]
+    const foot = w.addStack(); foot.addSpacer()
+    const ft = text(foot, tight ? `${tight[0].name} ${Math.round(spentShare(tight[0]) * 100)}% spent` : note, 10, "regular", MUTED)
+    ft.minimumScaleFactor = 0.8
+    foot.addSpacer()
     return w
   }
 
-  // Medium: the total on the left, three rows on the right
+  // Medium: the ring on the left, three rows on the right
   if (family === "medium") {
     const body = w.addStack()
     const left = body.addStack(); left.layoutVertically(); left.size = new Size(112, 0)
     brand(left)
+    left.addSpacer(8)
+    const hr = left.addStack(); hr.addSpacer()
+    hero(hr, spentAll, ringColor, figure, goalsOnly ? "saved" : "left", 96, 9, 19)
+    hr.addSpacer()
     left.addSpacer()
-    text(left, goalsOnly ? "Saved" : "Left", 11, "regular", MUTED)
-    const t = text(left, short(sum), 22, "bold", sum < 0 ? RED : INK); t.minimumScaleFactor = 0.6
-    left.addSpacer(2)
-    text(left, note, 11, "regular", MUTED)
     const per = 3, shown = list.slice((page - 1) * per, page * per)
     const more = list.length - page * per
-    if (more > 0) { left.addSpacer(2); text(left, `+${more} more`, 10, "regular", MUTED) }
+    const nr = left.addStack(); nr.addSpacer()
+    text(nr, more > 0 ? `+${more} more` : note, 10, "regular", MUTED)
+    nr.addSpacer()
     body.addSpacer(10)
     const right = body.addStack(); right.layoutVertically()
     const rw = width - 112 - 10
@@ -321,29 +369,34 @@ async function build() {
   }
 
   // Large and extra large: brand, the total, then a grid of cards; budgets' first page adds the goals
-  const rows = family === "extraLarge" ? 7 : Device.screenSize().height >= 844 ? 4 : 3
+  const rows = family === "extraLarge" ? 7 : Device.screenSize().height >= 844 ? 3 : 2
   const withGoals = !goalsOnly && page === 1 && goals.length > 0
   const goalRows = withGoals ? 1 : 0
   const per = (rows - goalRows) * 2
   const more = list.length - page * per
   brand(w, more > 0 ? `${note} · +${more} more` : note)
-  w.addSpacer(6)
-  const head = w.addStack(); head.bottomAlignContent()
-  const t = text(head, goalsOnly ? rp(saved) : rp(total), 26, "bold", sum < 0 ? RED : INK); t.minimumScaleFactor = 0.6
-  head.addSpacer(6)
-  text(head, goalsOnly ? "saved in goals" : `left of ${short(data.totals.available)}`, 12, "regular", MUTED)
+  w.addSpacer(8)
+  const head = w.addStack(); head.centerAlignContent()
+  hero(head, spentAll, ringColor, `${Math.round(spentAll * 100)}%`, goalsOnly ? "saved" : "left", 64, 7, 15)
+  head.addSpacer(12)
+  const hv = head.addStack(); hv.layoutVertically()
+  text(hv, goalsOnly ? "Saved in goals" : "Left this period", 11, "regular", MUTED)
+  const t = text(hv, goalsOnly ? rp(saved) : rp(total), 26, "bold", sum < 0 ? RED : INK); t.minimumScaleFactor = 0.6
+  text(hv, goalsOnly ? `of ${short(goals.reduce((n, [g]) => n + (g.goal_amount || 0), 0))} in goals` : `of ${short(data.totals.available)} · ${short(data.totals.spent)} spent`, 11, "regular", MUTED)
+  head.addSpacer()
   w.addSpacer(8)
   // Rows of cards that fit: 4 on phones as tall as an iPhone 13 or taller, 3 on smaller ones (set above)
   const shown = list.slice((page - 1) * per, page * per)
   const draw = goalsOnly ? goalCard : budgetCard
   // A few cards get the full width; more go two to a row
-  if (shown.length) grid(w, shown, shown.length <= rows - goalRows ? 1 : 2, width, draw)
+  const fill = shown.length > (rows - goalRows) * 2 - 2
+  if (shown.length) grid(w, shown, shown.length <= rows - goalRows ? 1 : 2, width, draw, fill)
   else text(w, goalsOnly ? "No goals yet" : "No more budgets", 12, "regular", MUTED)
   if (withGoals) {
-    w.addSpacer(6)
+    fill ? w.addSpacer() : w.addSpacer(6)
     grid(w, goals.slice(0, 2), goals.length === 1 ? 1 : 2, width, goalCard)
   }
-  w.addSpacer()
+  if (!fill) w.addSpacer()
   return w
 }
 
