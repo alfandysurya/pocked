@@ -1,7 +1,8 @@
-<p align="center"><img src="public/favicon.svg" alt="Pockéd logo" width="96" height="96"></p>
-<h1 align="center">Pockéd</h1>
+<p align="center"><img src="public/favicon.svg" alt="Pockéd budgeting app logo" width="96" height="96"></p>
+<h1 align="center">Pockéd: household budgeting app</h1>
 <p align="center"><strong>Payday budgets for you and your household.</strong><br>
-A private, installable web app (PWA) on GitHub Pages, backed by Supabase.</p>
+A private, installable budgeting web app (PWA) to plan income by payday, track shared expenses and save toward
+goals. Offline-first, on GitHub Pages, backed by Supabase. <a href="https://alfandysurya.github.io/pocked/">Live app</a></p>
 <p align="center">
   <a href="https://github.com/alfandysurya/pocked/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/alfandysurya/pocked/actions/workflows/ci.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
@@ -161,6 +162,15 @@ for the signed-in person. Tools: `get_budget_summary`, `list_budgets`, `list_tra
 - Connect: in Claude, Settings › Connectors › Add custom connector, with the address shown in Pockéd › Settings ›
   Claude (`https://<project-ref>.supabase.co/functions/v1/mcp`).
 - Tests: `supabase/functions/mcp/server.test.ts` (Vitest, fake database).
+
+## More projects
+
+Other open-source projects by [@alfandysurya](https://github.com/alfandysurya):
+
+- [Nihongo Dojo](https://github.com/alfandysurya/nihongo-dojo): JLPT N5/N4 Japanese study app (kana, kanji, vocabulary) with spaced repetition ([live](https://alfandysurya.github.io/nihongo-dojo/)).
+- [clam](https://github.com/alfandysurya/clam): run two Claude Code accounts on one computer and move chats between them.
+- [finaci-trading-bot](https://github.com/alfandysurya/finaci-trading-bot): paper-first US stock screener and trading assistant in Python.
+- [Inside the Digit Machine](https://github.com/alfandysurya/digit-machine-explainer): interactive CNN explainer: draw a digit and watch a neural network read it ([live](https://alfandysurya.github.io/digit-machine-explainer/)).
 
 ## License
 
