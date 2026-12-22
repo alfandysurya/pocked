@@ -3,6 +3,7 @@ import { Card } from '../../ui/Card'
 import { Field, PillLink, Segmented, Select, TextInput } from '../../ui/forms'
 import { formatIdr } from '../../domain/money'
 import { periodAtOffset } from '../../domain/summary'
+import { useRemembered } from '../../app/navMemory'
 import { today } from '../../data/session'
 import { supabaseConfigured } from '../../data/supabase'
 import { useLedger } from '../../data/hooks'
@@ -14,10 +15,10 @@ type TypeFilter = 'all' | 'expense' | 'topup'
 /** Records of one payday period across budgets, with budget, type and note filters (FR-4.3). */
 export default function TxListPage() {
   const l = useLedger()
-  const [offset, setOffset] = useState(0)
-  const [budget, setBudget] = useState('all')
-  const [type, setType] = useState<TypeFilter>('all')
-  const [q, setQ] = useState('')
+  const [offset, setOffset] = useRemembered('offset', 0)
+  const [budget, setBudget] = useRemembered('budget', 'all')
+  const [type, setType] = useRemembered<TypeFilter>('type', 'all')
+  const [q, setQ] = useRemembered('q', '')
   const [day] = useState(today)
 
   const view = useMemo(() => {

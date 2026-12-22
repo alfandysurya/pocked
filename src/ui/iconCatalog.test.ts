@@ -17,4 +17,8 @@ describe('icon catalogue', () => {
     expect(suggestIcons('Groceries')[0].icon).toBe('🛒')
     expect(suggestIcons('Uang Sekolah').map((e) => e.icon)).toContain('🎒')
   })
+  it('prefers an exact name over a longer name that starts the same', () => {
+    const first = (n: string) => suggestIcons(n)[0].icon
+    expect(['Home', 'Tax', 'Gifts', 'Fun'].map(first)).toEqual(['🏠', '🧮', '🎁', '🎉'])
+  })
 })

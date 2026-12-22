@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode 
 import { flushSync } from 'react-dom'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { localPref } from '../../app/localPref'
+import { useScrollMemory } from '../../app/navMemory'
 import { Logo } from '../../ui/Logo'
 import { can, useLedger } from '../../data/hooks'
 import { isGoal } from '../goals/GoalParts'
@@ -24,12 +25,16 @@ export const navModePref = localPref<'side' | 'top'>('pocked-nav', 'side', (r) =
 
 const vt = (name: string): CSSProperties => ({ viewTransitionName: `pk-${name}` } as CSSProperties)
 
+/** Add and edit screens of records and budgets. */
+const FORM_PATH = /^\/(tx\/[^/]+|budgets\/new|budgets\/[^/]+\/edit)$/
+
 /** Bottom tab bar under 1024 px; above it a side menu or a top bar; floating add button. */
 export function AppShell() {
   const top = navModePref.use() === 'top'
   const { pathname } = useLocation()
   const foldLabel = top ? 'Move the menu to the side' : 'Move the menu to the top'
   const compact = useScrollCompact()
+  useScrollMemory()
 
   return (
     <div className={`min-h-full ${top ? 'lg:pt-24' : 'lg:pl-64'}`}>
@@ -60,7 +65,8 @@ export function AppShell() {
         <div key={pathname} className="pk-page"><Outlet /></div>
       </main>
 
-      <AddMenu compact={compact} />
+      {/* Forms have their own save button in that corner */}
+      {FORM_PATH.test(pathname) ? null : <AddMenu compact={compact} />}
 
       {/* Phones: a floating frosted tab bar that shrinks to a pill while you scroll down, as in nihongo-dojo */}
       <nav aria-label="Main" data-compact={compact}

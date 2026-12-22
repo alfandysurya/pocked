@@ -5,7 +5,7 @@ import type { Ymd } from '../../domain/period'
 
 export type TxDraft = { type: 'expense' | 'topup'; budgetId: string; categoryId: string; amount: number; date: Ymd; note: string }
 
-export async function addTransaction(d: TxDraft): Promise<string> {
+export async function addTransaction(d: TxDraft): Promise<Transaction> {
   const me = currentUserId()
   if (!me) throw new Error('Sign in first.')
   const row: Transaction = {
@@ -13,7 +13,7 @@ export async function addTransaction(d: TxDraft): Promise<string> {
     note: d.note.trim() || null, transfer_id: null, created_by: me, deleted_at: null, updated_at: stamp(),
   }
   await push([{ table: 'transactions', row }])
-  return row.id
+  return row
 }
 
 export async function updateTransaction(t: Transaction, d: TxDraft): Promise<void> {
@@ -22,6 +22,9 @@ export async function updateTransaction(t: Transaction, d: TxDraft): Promise<voi
     note: d.note.trim() || null, updated_at: stamp(),
   } }])
 }
+
+/** Puts a record back as it was before an edit. */
+export const restoreTransaction = (before: Transaction) => push([{ table: 'transactions', row: { ...before, updated_at: stamp() } }])
 
 /** Deletes are soft, so Undo just clears deleted_at again. */
 export const setTransactionDeleted = (t: Transaction, deleted: boolean) =>

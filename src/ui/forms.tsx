@@ -1,5 +1,6 @@
 import { useId, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
+import { useGoBack } from '../app/navMemory'
 import { formatIdr, parseIdr } from '../domain/money'
 
 export const inputClass = 'min-h-12 w-full rounded-input border border-border bg-surface px-4 text-base focus:border-text focus:outline-none disabled:text-muted'
@@ -105,13 +106,24 @@ export function ErrorText({ children }: { children: ReactNode }) {
   return <p role="alert" className="rounded-input border border-danger/30 bg-danger/10 p-3 text-sm font-medium text-danger-strong">{children}</p>
 }
 
+/** The save button of a long form, with its error: it stays on screen (above the tab bar on phones) while the form
+ *  scrolls under it. Put it last in the form. The pointer-events rules keep the faded area around it from blocking taps. */
+export function SaveBar({ error, children }: { error?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="pk-savebar pointer-events-none sticky bottom-0 z-20 -mx-4 flex flex-col gap-2 px-4 pt-6 *:pointer-events-auto">
+      {error ? <div className="rounded-input bg-surface"><ErrorText>{error}</ErrorText></div> : null}
+      {children}
+    </div>
+  )
+}
+
 /** Title with a back button; sheets are routes, so back goes to the previous screen. */
 export function PageHeader({ title, back = true, action }: { title: string; back?: boolean; action?: ReactNode }) {
-  const navigate = useNavigate()
+  const goBack = useGoBack()
   return (
     <header className="flex items-center gap-2">
       {back ? (
-        <button type="button" aria-label="Back" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
+        <button type="button" aria-label="Back" onClick={goBack}
           className="-ml-2 grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-track">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>
         </button>

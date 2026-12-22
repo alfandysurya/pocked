@@ -85,7 +85,7 @@ export const ALL_ICONS: IconEntry[] = ICON_GROUPS.flatMap((x) => x.icons)
 
 const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
 
-/** Icons whose name or words match every word typed (prefix match), best name matches first. */
+/** Icons whose name or words match every word typed (prefix match), exact names first, then the best name matches. */
 export function searchIcons(query: string, limit = 60): IconEntry[] {
   const terms = norm(query).split(/\s+/).filter(Boolean)
   if (!terms.length) return []
@@ -97,7 +97,7 @@ export function searchIcons(query: string, limit = 60): IconEntry[] {
     if (!terms.every((t) => hay.some((w) => w.startsWith(t)))) continue
     if (seen.has(e.icon + e.name)) continue
     seen.add(e.icon + e.name)
-    const s = terms.reduce((acc, t) => acc + (name.startsWith(t) ? 3 : name.split(/\s+/).some((w) => w.startsWith(t)) ? 2 : 1), 0)
+    const s = terms.reduce((acc, t) => acc + (name.startsWith(t) ? 3 : name.split(/\s+/).some((w) => w.startsWith(t)) ? 2 : 1), name === terms.join(' ') ? 10 : 0)
     scored.push({ e, s })
   }
   return scored.sort((a, b) => b.s - a.s).slice(0, limit).map((x) => x.e)
@@ -107,6 +107,7 @@ export function searchIcons(query: string, limit = 60): IconEntry[] {
 const PREFERRED: Record<string, string> = {
   food: '🍽️', makan: '🍽️', makanan: '🍽️', transport: '🚌', transportasi: '🚌', entertainment: '🎬', hiburan: '🎬',
   salary: '💼', gaji: '💼', income: '💵', pemasukan: '💵', bonus: '🎉', gift: '🎁', hadiah: '🎁', kado: '🎁', refund: '↩️', transfer: '🏦', health: '💊', kesehatan: '💊',
+  fun: '🎉', hobby: '🎨', donation: '🤲', loan: '📉', pajak: '🧮', ojek: '🛵',
 }
 
 /** A few icons that suit a budget or category name ("Groceries" -> 🛒, "Bensin" -> ⛽). */

@@ -29,7 +29,7 @@ export function Toaster() {
   const toasts = useToasts((s) => s.toasts)
   return (
     <div role="status" aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-center gap-2 px-4 lg:bottom-8">
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+9.25rem)] z-50 flex flex-col items-center gap-2 px-4 lg:bottom-8">
       {toasts.map((t) => (
         <div key={t.id} className="pointer-events-auto flex w-full max-w-sm items-center justify-between gap-3 rounded-full bg-text py-2 pr-2 pl-5 text-sm text-on-text shadow-lg">
           <span className="min-w-0">{t.message}</span>

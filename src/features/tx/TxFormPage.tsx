@@ -3,13 +3,16 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Card } from '../../ui/Card'
 import { PillButton } from '../../ui/PillButton'
-import { AmountInput, ChipPicker, ErrorText, Field, PageHeader, TextInput, useAction } from '../../ui/forms'
-import { parseIdr } from '../../domain/money'
+import { AmountInput, ChipPicker, ErrorText, Field, PageHeader, SaveBar, TextInput, useAction } from '../../ui/forms'
+import { formatIdr, parseIdr } from '../../domain/money'
+import { addDays } from '../../domain/period'
+import { useGoBack } from '../../app/navMemory'
 import { today } from '../../data/session'
 import { can, categoriesOf, nameOf, useLedger, type Ledger } from '../../data/hooks'
 import { db } from '../../data/db'
 import type { Transaction } from '../../data/types'
-import { addTransaction, setTransactionDeleted, updateTransaction, type TxDraft } from './actions'
+import { byUse } from './categoryOrder'
+import { addTransaction, restoreTransaction, setTransactionDeleted, updateTransaction, type TxDraft } from './actions'
 import { toast } from '../../ui/Toast'
 import { categoryColor } from '../budgets/parts'
 import { MoveForm, TransferView, TypeSwitch } from '../transfers/MoveForm'
@@ -40,6 +43,7 @@ function mayEdit(l: Ledger, t: Transaction) {
 }
 
 function TxForm({ l, t }: { l: Ledger; t?: Transaction }) {
+  const goBack = useGoBack()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [kind, setKind] = useState<Kind>(t ? (t.type as Kind) : params.get('type') === 'topup' ? 'topup' : 'expense')
@@ -53,7 +57,9 @@ function TxForm({ l, t }: { l: Ledger; t?: Transaction }) {
   // The pick only counts while it is a budget this type may use; otherwise fall back to the first
   const budgetId = budgets.some((b) => b.id === pickedBudget) ? pickedBudget : budgets[0]?.id ?? null
   const owner = l.byId.get(budgetId ?? '')?.owner_id ?? ''
-  const cats = categoriesOf(l, owner, kind)
+  // Counted once when the form opens, so the chips don't move while it is open
+  const [recent] = useState(() => ({ txs: l.transactions, since: addDays(today(), -90) }))
+  const cats = byUse(categoriesOf(l, owner, kind), recent.txs, recent.since)
   const [pickedCategory, setCategoryId] = useState<string | null>(t?.category_id ?? null)
   // Valid for the budget owner's list of this type; an archived category stays on its old record
   const keepsOld = t !== undefined && pickedCategory === t.category_id && t.budget_id === budgetId && t.type === kind
@@ -74,9 +80,17 @@ function TxForm({ l, t }: { l: Ledger; t?: Transaction }) {
     if (!date) return setError('Pick a date.')
     const d: TxDraft = { type: kind, budgetId, categoryId, amount: parsed, date, note }
     void run(async () => {
-      if (t) await updateTransaction(t, d)
-      else { await addTransaction(d); localStorage.setItem('pocked:lastBudget', budgetId) }
-      navigate(-1)
+      const budgetName = l.byId.get(budgetId)?.name ?? 'the budget'
+      if (t) {
+        await updateTransaction(t, d)
+        goBack()
+        toast('Changes saved', { action: { label: 'Undo', run: () => restoreTransaction(t) } })
+      } else {
+        const added = await addTransaction(d)
+        localStorage.setItem('pocked:lastBudget', budgetId)
+        goBack()
+        toast(`${formatIdr(parsed)} ${kind === 'expense' ? 'spent from' : 'added to'} ${budgetName}`, { action: { label: 'Undo', run: () => setTransactionDeleted(added, true) } })
+      }
     })
   }
 
@@ -133,17 +147,18 @@ function TxForm({ l, t }: { l: Ledger; t?: Transaction }) {
           setAdding(false)
         }} /> : null}
       {t ? <p className="text-center text-xs text-muted">Added by {nameOf(l, t.created_by)}</p> : null}
-      <ErrorText>{error}</ErrorText>
-      {!readOnly ? <PillButton type="submit" block disabled={busy}>{busy ? 'Saving…' : t ? 'Save changes' : kind === 'expense' ? 'Add expense' : 'Add top-up'}</PillButton> : null}
       {t && !readOnly ? (
         <PillButton type="button" variant="secondary" className="text-danger-strong" disabled={busy}
           onClick={() => void run(async () => {
             await setTransactionDeleted(t, true)
-            navigate(-1)
+            goBack()
             // FR-4.5: a 5-second Undo brings the record back
             toast(`${t.type === 'topup' ? 'Top-up' : 'Expense'} deleted`, { action: { label: 'Undo', run: () => setTransactionDeleted(t, false) } })
           })}>Delete</PillButton>
       ) : null}
+      {readOnly ? null : <SaveBar error={error}>
+        <PillButton type="submit" block disabled={busy}>{busy ? 'Saving…' : t ? 'Save changes' : kind === 'expense' ? 'Add expense' : 'Add top-up'}</PillButton>
+      </SaveBar>}
     </form>
   )
 }
