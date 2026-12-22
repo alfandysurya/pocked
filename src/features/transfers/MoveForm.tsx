@@ -2,14 +2,16 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Card } from '../../ui/Card'
 import { PillButton } from '../../ui/PillButton'
-import { AmountInput, ChipPicker, ErrorText, Field, PageHeader, Segmented, TextInput, useAction } from '../../ui/forms'
+import { AmountInput, ChipPicker, ErrorText, Field, PageHeader, SaveBar, Segmented, TextInput, useAction } from '../../ui/forms'
 import { colorCss } from '../../ui/palette'
 import { formatIdr, parseIdr } from '../../domain/money'
 import { summarise } from '../../domain/summary'
+import { useGoBack } from '../../app/navMemory'
 import { today } from '../../data/session'
 import { can, nameOf, type Ledger } from '../../data/hooks'
 import { newId, stamp } from '../../data/sync'
 import type { Transaction } from '../../data/types'
+import { toast } from '../../ui/Toast'
 import { formatDay } from '../budgets/parts'
 import { pushTransfer } from './actions'
 import { buildTransferPair, deletedPair, pairOf, transferProblem } from './rows'
@@ -25,6 +27,7 @@ export function TypeSwitch({ value, onChange }: { value: AddKind; onChange: (k: 
 /** Move money between two active budgets (FR-2.11): move_money on the source, add_topup on the target. */
 export function MoveForm({ l }: { l: Ledger }) {
   const navigate = useNavigate()
+  const goBack = useGoBack()
   const [params] = useSearchParams()
   const active = l.budgets.filter((b) => !b.archived_at)
   const sources = active.filter((b) => can(l, b.id, 'move_money'))
@@ -51,7 +54,10 @@ export function MoveForm({ l }: { l: Ledger }) {
     void run(async () => {
       const [out, inn] = buildTransferPair(d, me, { out: newId(), in: newId(), transfer: newId() }, stamp())
       await pushTransfer(out, inn)
-      navigate(-1)
+      goBack()
+      toast(`${formatIdr(parsed)} moved to ${l.byId.get(inn.budget_id)?.name ?? 'the budget'}`, {
+        action: { label: 'Undo', run: () => { const [o, i] = deletedPair([out, inn], new Date().toISOString(), stamp()); return pushTransfer(o, i) } },
+      })
     })
   }
   const option = (b: (typeof active)[number]) => ({ value: b.id, label: b.name, color: colorCss(b.color, l.budgets.indexOf(b)) })
@@ -85,8 +91,9 @@ export function MoveForm({ l }: { l: Ledger }) {
             <Field label="Date">{(id) => <TextInput id={id} type="date" required value={date} max="2999-12-31" onChange={(e) => setDate(e.target.value)} />}</Field>
             <Field label="Note (optional)">{(id) => <TextInput id={id} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Leftover groceries to savings" />}</Field>
           </Card>
-          <ErrorText>{error}</ErrorText>
-          <PillButton type="submit" block disabled={busy}>{busy ? 'Moving…' : 'Move money'}</PillButton>
+          <SaveBar error={error}>
+            <PillButton type="submit" block disabled={busy}>{busy ? 'Moving…' : 'Move money'}</PillButton>
+          </SaveBar>
         </fieldset>
       )}
     </form>
@@ -101,7 +108,7 @@ function mayEditHalf(l: Ledger, t: Transaction) {
 
 /** One transfer, read-only, with "Delete move" that removes both halves together. */
 export function TransferView({ l, t }: { l: Ledger; t: Transaction }) {
-  const navigate = useNavigate()
+  const goBack = useGoBack()
   const [confirm, setConfirm] = useState(false)
   const { busy, error, run } = useAction()
   const pair = pairOf(l.transactions, t)
@@ -128,7 +135,7 @@ export function TransferView({ l, t }: { l: Ledger; t: Transaction }) {
             void run(async () => {
               const [out, inn] = deletedPair(pair, new Date().toISOString(), stamp())
               await pushTransfer(out, inn)
-              navigate(-1)
+              goBack()
             })
           }}>
           {busy ? 'Deleting…' : confirm ? 'Tap again to delete from both budgets' : 'Delete move'}

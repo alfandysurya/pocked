@@ -1,11 +1,11 @@
 import { ActionTiles, TILE_ICONS } from '../../ui/ActionTiles'
 import { GoalHero, isGoal } from '../goals/GoalParts'
-import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Card } from '../../ui/Card'
 import { PillLink } from '../../ui/forms'
 import { PageHeader } from '../../ui/forms'
 import { summariseOffset } from '../../domain/summary'
+import { useRemembered } from '../../app/navMemory'
 import { today } from '../../data/session'
 import { can, isOwner, useLedger } from '../../data/hooks'
 import { Breakdown, PeriodChip, SharedBadge, TxItem } from './parts'
@@ -15,7 +15,7 @@ import { BudgetIcon } from '../../ui/palette'
 export default function BudgetDetailPage() {
   const { id = '' } = useParams()
   const l = useLedger()
-  const [offset, setOffset] = useState(0)
+  const [offset, setOffset] = useRemembered('offset', 0)
   if (!l) return <p className="text-muted">Loading…</p>
   const b = l.byId.get(id)
   if (!b) return <><PageHeader title="Budget" /><p className="mt-4 text-muted">This budget is not available. It may have been removed, or you are no longer a member.</p></>

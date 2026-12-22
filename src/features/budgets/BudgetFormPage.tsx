@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Card } from '../../ui/Card'
 import { PillButton } from '../../ui/PillButton'
-import { AmountInput, ChipPicker, ErrorText, Field, PageHeader, Segmented, Select, TextInput, Toggle, useAction } from '../../ui/forms'
+import { AmountInput, ChipPicker, Field, PageHeader, SaveBar, Segmented, Select, TextInput, Toggle, useAction } from '../../ui/forms'
 import { formatIdr, parseIdr } from '../../domain/money'
 import { formatDate, formatRange } from '../../domain/dates'
 import { amountFor, summarise } from '../../domain/summary'
@@ -189,11 +189,12 @@ function BudgetForm({ l, b }: { l: Ledger; b?: Budget }) {
       </Card>}
 
       {b && input ? <CurrentNote l={l} b={b} /> : null}
-      <ErrorText>{error}</ErrorText>
-      <PillButton type="submit" block disabled={busy}>{busy ? 'Saving…' : b ? 'Save changes' : isGoal ? 'Create goal' : 'Create budget'}</PillButton>
       {b && isOwner(l, b.id) ? (
         <Link to={`/budgets/${b.id}/archive`} className="text-center text-sm font-medium text-danger-strong underline">Archive or delete this {isGoal ? 'goal' : 'budget'}</Link>
       ) : null}
+      <SaveBar error={error}>
+        <PillButton type="submit" block disabled={busy}>{busy ? 'Saving…' : b ? 'Save changes' : isGoal ? 'Create goal' : 'Create budget'}</PillButton>
+      </SaveBar>
     </form>
   )
 }

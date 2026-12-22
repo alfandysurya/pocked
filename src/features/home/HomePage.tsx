@@ -10,6 +10,7 @@ import { Avatar } from '../../ui/Avatar'
 import { PillLink, useAction } from '../../ui/forms'
 import { formatIdr } from '../../domain/money'
 import { summarise, summariseOffset, type PeriodSummary } from '../../domain/summary'
+import { useRemembered } from '../../app/navMemory'
 import { today } from '../../data/session'
 import { supabaseConfigured } from '../../data/supabase'
 import { useLedger, type Ledger } from '../../data/hooks'
@@ -71,7 +72,7 @@ export function SyncStatus() {
 function Budgets({ l }: { l: Ledger }) {
   const [day] = useState(today)
   // 0 = the current period; -1, -2 … step back one period at a time, per budget, like the budget page.
-  const [offset, setOffset] = useState(0)
+  const [offset, setOffset] = useRemembered('offset', 0)
   const active = l.budgets.filter((b) => !b.archived_at)
   const all = active.map((b) => {
     const input = l.inputs.get(b.id)
