@@ -2,9 +2,13 @@
 // remainder = amount + carried in + top-ups + transfers in − expenses − transfers out.
 // Closed periods use the server's carries rows; a period that has none yet gets a provisional
 // carry from the budget's current end rule.
+import { periodsBetween } from './repeat'
 import { addDays, nextPeriod, periodFor, prevPeriod, type PaydayRule, type Period, type Ymd } from './period'
 
-export type AmountRow = { period_start: Ymd; amount: number; scope: 'only' | 'onward'; deleted_at?: string | null }
+export type AmountRow = {
+  period_start: Ymd; amount: number; scope: 'only' | 'onward'; deleted_at?: string | null
+  repeat_every?: number | null; repeat_from?: Ymd | null
+}
 export type TxRow = { type: 'expense' | 'topup' | 'transfer_out' | 'transfer_in'; amount: number; date: Ymd; deleted_at?: string | null }
 export type CarryRow = { budget_id: string; period_start: Ymd; kind: 'carry' | 'move' | 'close'; to_budget_id: string | null; amount: number; lands_on: Ymd | null; deleted_at?: string | null }
 
@@ -13,6 +17,8 @@ export type BudgetInput = {
   firstPeriodStart: Ymd
   endRule: 'carry' | 'move'
   rules: PaydayRule[]
+  /** The period holding this date is the last one; null or absent = it never ends. */
+  endsOn?: Ymd | null
   amounts: AmountRow[]
   transactions: TxRow[]
   /** Carries rows of this budget and rows that land in it. */
@@ -34,14 +40,20 @@ export type PeriodSummary = {
   provisional: boolean
 }
 
-/** Amount for the period starting at `periodStart`: an 'only' row wins, else the latest 'onward' row at or before it. */
-export function amountFor(rows: AmountRow[], periodStart: Ymd): number {
+/** Amount for the period starting at `periodStart`: an 'only' row wins, else the latest 'onward' row at or before it.
+ *  0 in a period the budget skips, or after it has ended. */
+export function amountFor(rows: AmountRow[], periodStart: Ymd, rules: PaydayRule[], endsOn?: Ymd | null): number {
+  if (endsOn && periodStart > endsOn) return 0
   const live = rows.filter((r) => !r.deleted_at)
   const only = live.find((r) => r.scope === 'only' && r.period_start === periodStart)
   if (only) return only.amount
   const onward = live.filter((r) => r.scope === 'onward' && r.period_start <= periodStart)
     .sort((a, b) => b.period_start.localeCompare(a.period_start))
-  return onward[0]?.amount ?? 0
+  const row = onward[0]
+  if (!row) return 0
+  const every = row.repeat_every ?? 1
+  if (every > 1 && row.repeat_from && periodsBetween(row.repeat_from, periodStart, rules) % every !== 0) return 0
+  return row.amount
 }
 
 export function sums(txs: TxRow[], p: Period) {
@@ -79,7 +91,7 @@ function summariseAt(b: BudgetInput, period: Period, depth: number): PeriodSumma
       provisional = true
     }
   }
-  const amount = period.end < b.firstPeriodStart ? 0 : amountFor(b.amounts, period.start)
+  const amount = period.end < b.firstPeriodStart ? 0 : amountFor(b.amounts, period.start, b.rules, b.endsOn)
   const s = sums(b.transactions, period)
   const available = amount + carriedIn + s.topups + s.transfersIn
   return { period, amount, carriedIn, ...s, available, remainder: available - s.spent - s.transfersOut, provisional }

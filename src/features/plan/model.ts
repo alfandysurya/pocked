@@ -26,10 +26,11 @@ export function planFor(l: Ledger, date: Ymd, offset = 0): Plan {
   for (const b of l.budgets) {
     const input = l.inputs.get(b.id)
     const m = l.myMembership.get(b.id)
-    if (b.archived_at || !input || !m) continue
+    // A budget that ended by itself still belongs to the plans of its own periods
+    if ((b.archived_at && !(b.ends_on && offset < 0)) || !input || !m) continue
     budgets.push({
       id: b.id, name: b.name, color: b.color, icon: b.icon, owned: b.owner_id === l.me,
-      contribution: m.contribution ?? 0, rules: input.rules, firstPeriodStart: b.first_period_start, amounts: input.amounts,
+      contribution: m.contribution ?? 0, rules: input.rules, firstPeriodStart: b.first_period_start, amounts: input.amounts, endsOn: b.ends_on,
     })
   }
   const lines = planLines(budgets, period)

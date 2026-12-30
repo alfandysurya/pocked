@@ -20,6 +20,8 @@ export type Budget = Synced & {
   deleted_at?: string | null
   /** Savings goal: target amount and optional date (migration 0007). Optional: rows cached before it lack them. */
   goal_amount?: number | null; goal_date?: Ymd | null
+  /** The period holding this date is its last one, then it is archived (migration 0010); null = never ends. */
+  ends_on?: Ymd | null
 }
 export type BudgetPayday = Synced & {
   id: string; budget_id: string; effective_from: Ymd; payday_day: number; to_friday: boolean; deleted_at: string | null
@@ -36,6 +38,8 @@ export type BudgetInvite = Synced & {
 export type AmountScope = 'only' | 'onward'
 export type BudgetAmount = Synced & {
   id: string; budget_id: string; period_start: Ymd; amount: number; scope: AmountScope; deleted_at: string | null
+  /** 'onward' rows: give the amount every Nth period, counted from the one holding repeat_from (0010); null = every period. */
+  repeat_every?: number | null; repeat_from?: Ymd | null
 }
 export type TxType = 'expense' | 'topup' | 'transfer_out' | 'transfer_in'
 export type Transaction = Synced & {
@@ -50,8 +54,8 @@ export type Income = Synced & {
   id: string; user_id: string; period_start: Ymd; amount: number; deleted_at: string | null
 }
 export type Notice = Synced & {
-  id: string; user_id: string; kind: 'move_fallback' | 'removed' | 'invite_at_cap'; budget_id: string | null
-  payload: Record<string, string>; read_at: string | null
+  id: string; user_id: string; kind: 'move_fallback' | 'removed' | 'invite_at_cap' | 'ended'; budget_id: string | null
+  payload: Record<string, string | number>; read_at: string | null
 }
 
 export const PRIVILEGES = [

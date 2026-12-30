@@ -15,9 +15,9 @@ describe('amountFor', () => {
     { period_start: '2026-12-24', amount: 500_000, scope: 'only' as const },
     { period_start: '2027-01-25', amount: 9, scope: 'onward' as const, deleted_at: '2026-12-01' },
   ]
-  it('uses the latest onward row', () => expect(amountFor(rows, '2027-01-25')).toBe(2_000_000))
-  it('an only row wins for its period', () => expect(amountFor(rows, '2026-12-24')).toBe(500_000))
-  it('is 0 before the first row', () => expect(amountFor(rows, '2026-09-25')).toBe(0))
+  it('uses the latest onward row', () => expect(amountFor(rows, '2027-01-25', rules)).toBe(2_000_000))
+  it('an only row wins for its period', () => expect(amountFor(rows, '2026-12-24', rules)).toBe(500_000))
+  it('is 0 before the first row', () => expect(amountFor(rows, '2026-09-25', rules)).toBe(0))
 })
 
 describe('summarise', () => {
