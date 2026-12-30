@@ -7,7 +7,9 @@ import { Link } from 'react-router-dom'
 import { Card } from '../../ui/Card'
 import { Logo } from '../../ui/Logo'
 import { Avatar } from '../../ui/Avatar'
-import { PillLink, useAction } from '../../ui/forms'
+import { moveEnded } from '../budgets/actions'
+import { PillButton } from '../../ui/PillButton'
+import { ErrorText, PillLink, Select, useAction } from '../../ui/forms'
 import { formatIdr } from '../../domain/money'
 import { summarise, summariseOffset, type PeriodSummary } from '../../domain/summary'
 import { useRemembered } from '../../app/navMemory'
@@ -20,7 +22,7 @@ import type { Notice } from '../../data/types'
 import { BudgetCard, PeriodChip } from '../budgets/parts'
 import { AnimatedAmount } from '../../ui/AnimatedAmount'
 import { ConflictBanner, usePendingCount } from '../sync/SyncParts'
-import { useOnline } from '../../ui/useOnline'
+import { OFFLINE_REASON, useOnline } from '../../ui/useOnline'
 import { InviteCards } from '../members/InviteCards'
 import { UnallocatedBanner } from '../plan/UnallocatedBanner'
 
@@ -74,11 +76,13 @@ function Budgets({ l }: { l: Ledger }) {
   // 0 = the current period; -1, -2 … step back one period at a time, per budget, like the budget page.
   const [offset, setOffset] = useRemembered('offset', 0)
   const active = l.budgets.filter((b) => !b.archived_at)
-  const all = active.map((b) => {
+  // A budget that ended by itself is archived, but still shows in the past periods it covered
+  const listed = l.budgets.filter((b) => !b.archived_at || b.ends_on)
+  const all = listed.map((b) => {
     const input = l.inputs.get(b.id)
     const s = input ? (offset === 0 ? summarise(input, day) : summariseOffset(input, day, offset)) : null
     // A budget that did not exist yet in that period drops out of the past view.
-    return { b, s, existed: !s || s.period.end >= b.first_period_start }
+    return { b, s, existed: !s || (s.period.end >= b.first_period_start && !(b.archived_at && (offset === 0 || s.period.start > (b.ends_on ?? '')))) }
   })
   const shown = all.filter((r) => r.existed)
   // Goals are money put aside, not money to spend: they have their own row and stay out of the totals.
@@ -187,10 +191,33 @@ function PeriodSwitch({ l }: { l: Ledger }) {
 function noticeText(n: Notice): string {
   const p = n.payload ?? {}
   switch (n.kind) {
+    case 'ended': return Number(p.amount) < 0 ? `${p.budget ?? 'A budget'} ended ${formatIdr(-Number(p.amount))} over.` : `${p.budget ?? 'A budget'} ended with ${formatIdr(Number(p.amount))} left.`
     case 'move_fallback': return `${p.archived_budget ?? 'A budget'} was ${p.deleted ? 'deleted' : 'archived'}, so ${p.budget ?? 'your budget'} now carries its remainder over.`
     case 'removed': return p.deleted ? `${p.budget ?? 'A shared budget'} was deleted by its owner.` : `You were removed from ${p.budget ?? 'a shared budget'}. Your past records stay with it.`
     case 'invite_at_cap': return `You were invited to ${p.budget ?? 'a budget'}, but you already have 10 active budgets. Archive one and sign in again to join.`
   }
+}
+
+/** An ended budget left money behind: send it to another budget, or dismiss to close it. */
+function MoveEnded({ l, n }: { l: Ledger; n: Notice }) {
+  const targets = l.budgets.filter((b) => b.owner_id === l.me && !b.archived_at)
+  const [to, setTo] = useState('')
+  const { run, busy, error } = useAction()
+  const online = useOnline()
+  if (!targets.length || !n.budget_id) return null
+  return (
+    <div className="mt-2 flex flex-col gap-2">
+      <div className="flex gap-2">
+        <Select aria-label="Move it to" value={to} onChange={(e) => setTo(e.target.value)} className="min-w-0 flex-1">
+          <option value="">Move it to…</option>
+          {targets.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+        </Select>
+        <PillButton disabled={!to || busy || !online} onClick={() => void run(async () => { await moveEnded(n.budget_id!, to) })}>{busy ? 'Moving…' : 'Move'}</PillButton>
+      </div>
+      {!online ? <p className="text-xs text-muted">{OFFLINE_REASON}</p> : null}
+      <ErrorText>{error}</ErrorText>
+    </div>
+  )
 }
 
 function Notices({ l }: { l: Ledger }) {
@@ -201,8 +228,9 @@ function Notices({ l }: { l: Ledger }) {
     <div className="flex flex-col gap-2">
       {unread.map((n) => (
         <Card key={n.id} className="flex items-start justify-between gap-3 border-orange/60 bg-orange/10">
-          <div className="text-sm">
+          <div className="min-w-0 flex-1 text-sm">
             <p>{noticeText(n)}</p>
+            {n.kind === 'ended' && Number(n.payload.amount) > 0 ? <MoveEnded l={l} n={n} /> : null}
             {n.kind === 'move_fallback' && n.budget_id ? <Link to={`/budgets/${n.budget_id}/edit`} className="font-medium underline">Change rule</Link> : null}
           </div>
           <button type="button" disabled={busy} className="shrink-0 text-sm font-medium underline"

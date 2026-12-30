@@ -5,8 +5,10 @@ import { PillButton } from '../../ui/PillButton'
 import { AmountInput, ChipPicker, Field, PageHeader, SaveBar, Segmented, Select, TextInput, Toggle, useAction } from '../../ui/forms'
 import { formatIdr, parseIdr } from '../../domain/money'
 import { formatDate, formatRange } from '../../domain/dates'
-import { amountFor, summarise } from '../../domain/summary'
-import { periodFor } from '../../domain/period'
+import { editableAmount, onwardRow } from '../../domain/repeat'
+import { RepeatField, repeatFrom, repeatValue } from './RepeatField'
+import { summarise } from '../../domain/summary'
+import { nextPeriod, periodFor, type Period, type Ymd } from '../../domain/period'
 import { today } from '../../data/session'
 import { can, categoriesOf, isOwner, useLedger, type Ledger } from '../../data/hooks'
 import type { AmountScope, Budget, EndRule } from '../../data/types'
@@ -37,7 +39,8 @@ function BudgetForm({ l, b }: { l: Ledger; b?: Budget }) {
   const rule = b ? currentRule(l, b.id) : null
   const input = b ? l.inputs.get(b.id) : undefined
   const period = input ? periodFor(today(), input.rules) : null
-  const startAmount = b && period ? amountFor(l.amounts.filter((a) => a.budget_id === b.id), period.start) : null
+  const rows = b ? l.amounts.filter((a) => a.budget_id === b.id) : []
+  const startAmount = b && period ? editableAmount(rows, period.start) : null
   const myDefault = l.profiles.get(l.me ?? '')?.default_payday_day ?? 25
 
   const [name, setName] = useState(b?.name ?? '')
@@ -48,6 +51,8 @@ function BudgetForm({ l, b }: { l: Ledger; b?: Budget }) {
   const categoryId = pickedCategory ?? (isGoal && !b ? savingsCat : undefined) ?? cats[0]?.id ?? null
   const [amount, setAmount] = useState(startAmount !== null ? String(startAmount) : '')
   const [scope, setScope] = useState<AmountScope>('onward')
+  const [from, setFrom] = useState<Ymd | null>(null)
+  const [repeat, setRepeat] = useState(() => repeatFrom((period && onwardRow(rows, period.start)?.repeat_every) || 1, b?.ends_on ?? null, period))
   const [pickedPayday, setPaydayDay] = useState<number | null>(rule?.paydayDay ?? null)
   const paydayDay = pickedPayday ?? myDefault
   const [toFriday, setToFriday] = useState(rule?.toFriday ?? true)
@@ -59,9 +64,20 @@ function BudgetForm({ l, b }: { l: Ledger; b?: Budget }) {
   const { busy, error, setError, run } = useAction()
 
   const parsed = parseIdr(amount)
-  const targets = l.budgets.filter((x) => x.owner_id === ownerId && x.id !== b?.id && !x.archived_at)
+  const targets = l.budgets.filter((x) => x.owner_id === ownerId && x.id !== b?.id && !x.archived_at && !x.ends_on)
   const amountChanged = b !== undefined && parsed !== null && parsed !== startAmount
   const preview = periodFor(today(), [{ effectiveFrom: '2000-01-01', paydayDay, toFriday }])
+
+  // The end date is the owner's to set, so other members do not see Repeat
+  const showRepeat = !isGoal && (!b || isOwner(l, b.id))
+  const current = period ?? preview
+  const once = !isGoal && repeat.mode === 'once'
+  const stored = repeatValue(repeat, current)
+  // The periods a new amount can start from: this one and the next 11, up to the budget's end
+  const starts: Period[] = [current]
+  if (input) while (starts.length < 12) starts.push(nextPeriod(starts[starts.length - 1], input.rules))
+  const open = starts.filter((p) => isGoal || !stored.endsOn || p.start <= stored.endsOn)
+  const start = open.find((p) => p.start === from) ?? current
 
   const parsedTarget = parseIdr(target)
   const rulesNow = input?.rules ?? [{ effectiveFrom: '2000-01-01', paydayDay, toFriday }]
@@ -75,14 +91,15 @@ function BudgetForm({ l, b }: { l: Ledger; b?: Budget }) {
     if (isGoal && !parsedTarget) return setError('Enter the amount you want to save.')
     if (isGoal && goalDate && goalDate <= today()) return setError('Pick a target date after today.')
     if (!categoryId) return setError('Pick a budget category.')
-    if (parsed === null) return setError(isGoal ? 'Enter how much to add each period (0 is fine).' : 'Enter the amount for each period.')
+    if (parsed === null) return setError(isGoal ? 'Enter how much to add each period (0 is fine).' : once ? 'Enter the amount.' : 'Enter the amount for each period.')
     if (!isGoal && endRule === 'move' && !moveTo) return setError('Pick the budget that receives what is left.')
     const d: BudgetDraft = {
       name, categoryId, amount: parsed, paydayDay, toFriday, endRule: isGoal ? 'carry' : endRule, moveTo: isGoal ? null : moveTo, icon, color,
       goalAmount: isGoal ? parsedTarget : null, goalDate: isGoal && goalDate ? goalDate : null,
+      repeat: showRepeat ? stored : undefined, amountFrom: start.start,
     }
     void run(async () => {
-      if (b) { await updateBudget(l, b, d, scope); navigate(`/budgets/${b.id}`, { replace: true }) }
+      if (b) { await updateBudget(l, b, d, once ? 'onward' : scope); navigate(`/budgets/${b.id}`, { replace: true }) }
       else { const id = await createBudget(d); navigate(`/budgets/${id}`, { replace: true }) }
     })
   }
@@ -135,7 +152,7 @@ function BudgetForm({ l, b }: { l: Ledger; b?: Budget }) {
             </Field>
           </>
         ) : null}
-        <Field label={isGoal ? 'Add each period' : 'Amount each period'} hint={isGoal ? 'Counts as allocated in your Plan. You can also add extra any time with Save.' : undefined}>
+        <Field label={isGoal ? 'Add each period' : once ? 'Amount' : 'Amount each period'} hint={isGoal ? 'Counts as allocated in your Plan. You can also add extra any time with Save.' : undefined}>
           {(id) => <AmountInput id={id} value={amount} onChange={setAmount} />}
         </Field>
         {suggestion !== null && suggestion !== parsed ? (
@@ -143,14 +160,19 @@ function BudgetForm({ l, b }: { l: Ledger; b?: Budget }) {
             Add <b className="font-semibold">{formatIdr(suggestion)}</b> each period to reach {formatIdr(parsedTarget ?? 0)} by {formatDate(goalDate)}. <span className="font-semibold underline">Use this</span>
           </button>
         ) : null}
-        {amountChanged ? (
+        {amountChanged && !once ? (
           <div className="flex flex-col gap-1.5">
             <p className="text-sm font-medium">Apply the new amount to</p>
             <Segmented label="Apply the new amount to" value={scope} onChange={setScope}
-              options={[{ value: 'only', label: 'This period only' }, { value: 'onward', label: 'This and following' }]} />
-            {period ? <p className="text-xs text-muted">This period is {formatRange(period.start, period.end)}. Past periods never change.</p> : null}
+              options={start === current ? [{ value: 'only', label: 'This period only' }, { value: 'onward', label: 'This and following' }]
+                : [{ value: 'only', label: 'That period only' }, { value: 'onward', label: 'That and following' }]} />
+            <Select aria-label="Starting with" className="mt-1" value={start.start} onChange={(e) => setFrom(e.target.value)}>
+              {open.map((p, i) => <option key={p.start} value={p.start}>{formatRange(p.start, p.end)}{i === 0 ? ' (now)' : ''}</option>)}
+            </Select>
+            <p className="text-xs text-muted">Past periods never change.</p>
           </div>
         ) : null}
+        {showRepeat ? <RepeatField value={repeat} current={current} onChange={setRepeat} /> : null}
       </Card>
 
       <Card className="flex flex-col gap-3">
@@ -167,11 +189,12 @@ function BudgetForm({ l, b }: { l: Ledger; b?: Budget }) {
       {isGoal ? (
         <p className="px-1 text-xs text-muted">A goal always carries over: what you save keeps adding up. Other budgets can send their leftovers here with “Move to a budget”.</p>
       ) : <Card className="flex flex-col gap-3">
-        <p className="text-sm font-medium">At the end of each period</p>
-        <Segmented label="At the end of each period" value={endRule} onChange={setEndRule}
-          options={[{ value: 'carry', label: 'Carry over' }, { value: 'move', label: 'Move to a budget' }]} />
+        <p className="text-sm font-medium">{once ? 'When it ends' : 'At the end of each period'}</p>
+        <Segmented label={once ? 'When it ends' : 'At the end of each period'} value={endRule} onChange={setEndRule}
+          options={[{ value: 'carry', label: once ? 'Ask me' : 'Carry over' }, { value: 'move', label: 'Move to a budget' }]} />
         <p className="text-xs text-muted">
-          {endRule === 'carry' ? 'What is left (or overspent) is added to the next period of this budget.'
+          {once ? (endRule === 'carry' ? 'Home asks what to do with any money left.' : 'What is left moves to another budget.')
+            : endRule === 'carry' ? 'What is left (or overspent) is added to the next period of this budget.'
             : 'What is left moves to another budget and this one restarts at its amount. Overspending always carries over.'}
         </p>
         {endRule === 'move' ? (

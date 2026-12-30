@@ -29,8 +29,8 @@ export function periodStartsIn(plan: Period, rules: PaydayRule[], firstPeriodSta
 }
 
 /** The budget's amount for its period (or periods) starting inside the plan period. */
-export function budgetAmountInPlan(plan: Period, rules: PaydayRule[], firstPeriodStart: Ymd, amounts: AmountRow[]): number {
-  return periodStartsIn(plan, rules, firstPeriodStart).reduce((n, s) => n + amountFor(amounts, s), 0)
+export function budgetAmountInPlan(plan: Period, rules: PaydayRule[], firstPeriodStart: Ymd, amounts: AmountRow[], endsOn?: Ymd | null): number {
+  return periodStartsIn(plan, rules, firstPeriodStart).reduce((n, s) => n + amountFor(amounts, s, rules, endsOn), 0)
 }
 
 export type PlanLine = {
@@ -98,13 +98,15 @@ export type PlanBudget = {
   rules: PaydayRule[]
   firstPeriodStart: Ymd
   amounts: AmountRow[]
+  /** The budget's last period holds this date; it leaves later plans. */
+  endsOn?: Ymd | null
 }
 
 /** One plan line per active budget: owned budgets at their amount, others at the user's contribution. */
 export function planLines(budgets: PlanBudget[], plan: Period): PlanLine[] {
-  return budgets.map((b) => ({
+  return budgets.filter((b) => !b.endsOn || plan.start <= b.endsOn).map((b) => ({
     id: b.id, name: b.name, color: b.color, icon: b.icon,
     basis: b.owned ? 'amount' : 'contribution',
-    amount: b.owned ? budgetAmountInPlan(plan, b.rules, b.firstPeriodStart, b.amounts) : b.contribution,
+    amount: b.owned ? budgetAmountInPlan(plan, b.rules, b.firstPeriodStart, b.amounts, b.endsOn) : b.contribution,
   }))
 }

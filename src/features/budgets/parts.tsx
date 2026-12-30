@@ -59,7 +59,7 @@ export function BudgetCard({ l, b, s, index = 0 }: { l: Ledger; b: Budget; s: Pe
             <BudgetIcon icon={b.icon} color={b.color} name={b.name} index={l.budgets.indexOf(b)} />
             <div className="min-w-0">
               <p className="truncate text-lg font-semibold">{b.name}</p>
-              <p className="text-xs text-muted">{category ?? 'Budget'}{b.archived_at ? ' · archived' : ''}</p>
+              <p className="text-xs text-muted">{category ?? 'Budget'}{b.archived_at ? ' · archived' : s && b.ends_on && b.ends_on <= s.period.end ? ` · ends ${formatDay(s.period.end)}` : ''}</p>
             </div>
           </div>
           <SharedBadge l={l} budgetId={b.id} />

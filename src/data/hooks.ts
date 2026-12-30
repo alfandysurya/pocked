@@ -43,7 +43,7 @@ async function loadLedger(me: string | null): Promise<Ledger> {
     const rules = rulesOf(paydays.filter((p) => p.budget_id === b.id))
     if (!rules.length) continue
     inputs.set(b.id, {
-      id: b.id, firstPeriodStart: b.first_period_start, endRule: b.end_rule, rules,
+      id: b.id, firstPeriodStart: b.first_period_start, endRule: b.end_rule, rules, endsOn: b.ends_on,
       amounts: amounts.filter((a) => a.budget_id === b.id),
       transactions: transactions.filter((t) => t.budget_id === b.id),
       carries: carries.filter((c) => c.budget_id === b.id || c.to_budget_id === b.id),
