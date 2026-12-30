@@ -1,6 +1,7 @@
 // Row shapes as Postgres stores them (snake_case). Dates are 'YYYY-MM-DD', timestamps ISO strings,
 // updated_at is the client's ms clock (last write wins).
 import type { Ymd } from '../domain/period'
+import type { Schedule } from '../domain/schedule'
 
 type Synced = { updated_at: number; updated_by?: string | null; server_seq?: number; server_xid?: string }
 
@@ -45,6 +46,13 @@ export type TxType = 'expense' | 'topup' | 'transfer_out' | 'transfer_in'
 export type Transaction = Synced & {
   id: string; budget_id: string; type: TxType; category_id: string | null; amount: number; date: Ymd
   note: string | null; transfer_id: string | null; created_by: string; created_at?: string; deleted_at: string | null
+  /** Set on a charge of a subscription (0011), with its date in the schedule (`date` may be edited). */
+  subscription_id?: string | null; charge_on?: Ymd | null
+}
+/** An expense that repeats (0011). The server records each charge as an expense, unless the price varies. */
+export type Subscription = Synced & Schedule & {
+  id: string; budget_id: string; category_id: string; name: string; icon: string | null; amount: number; varies: boolean
+  ends_on: Ymd | null; paused_from: Ymd | null; created_by: string; created_at?: string; deleted_at: string | null
 }
 export type Carry = Synced & {
   id: string; budget_id: string; period_start: Ymd; kind: 'carry' | 'move' | 'close'; to_budget_id: string | null

@@ -20,6 +20,7 @@ type Tables = {
   budget_invites: EntityTable<Row, 'id'>
   budget_amounts: EntityTable<Row, 'id'>
   transactions: EntityTable<Row, 'id'>
+  subscriptions: EntityTable<Row, 'id'>
   carries: EntityTable<Row, 'id'>
   incomes: EntityTable<Row, 'id'>
   notices: EntityTable<Row, 'id'>
@@ -46,6 +47,7 @@ function open() {
     meta: 'key',
     conflicts: '++id',
   })
+  d.version(2).stores({ subscriptions: 'id, budget_id' })
   return d
 }
 

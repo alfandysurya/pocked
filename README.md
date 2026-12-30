@@ -125,6 +125,7 @@ Realtime for the synced tables is switched on by migration 0004. The free tier p
 | --- | --- |
 | Budgets: create with payday, amount and end rule (carry over or move to another budget); edit with "this period only" or "this and following"; archive (move or close the remainder) and restore | `src/features/budgets` |
 | Repeat: a budget lasts just this period, every period, or every N periods with an optional end; when it ends it is archived and Home asks where leftover money goes | `src/domain/repeat.ts`, `src/features/budgets/RepeatField.tsx`, `supabase/migrations/0010_repeat_budgets.sql` |
+| Subscriptions: an expense with Repeat on; the server records each charge once on its date (`record_charges`), the Bills page shows them on a calendar and Home shows the next one | `src/domain/schedule.ts`, `src/features/bills/`, `src/ui/services.ts`, `supabase/migrations/0011_subscriptions.sql` |
 | Members: invite by email with privileges, change privileges, remove, leave, cancel an invite | `src/features/members` |
 | Expenses and top-ups: add, edit, delete with restore; period list with budget, type and text filters | `src/features/tx` |
 | Category lists (budget, expense, top-up): add, rename, archive, restore; profile name and usual payday | `src/features/categories`, `src/features/settings` |

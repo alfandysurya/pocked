@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db'
 import { useSession } from './session'
 import { rulesOf } from './sync'
-import type { Budget, BudgetAmount, BudgetInvite, BudgetMember, BudgetPayday, Carry, Category, CategoryType, Income, Notice, Permissions, PrivilegeKey, Profile, Transaction } from './types'
+import type { Budget, BudgetAmount, BudgetInvite, BudgetMember, BudgetPayday, Carry, Category, CategoryType, Income, Notice, Permissions, PrivilegeKey, Profile, Subscription, Transaction } from './types'
 import type { BudgetInput } from '../domain/summary'
 
 export type Ledger = {
@@ -18,6 +18,10 @@ export type Ledger = {
   invites: BudgetInvite[]
   notices: Notice[]
   transactions: Transaction[]
+  /** Subscriptions in the user's budgets; ended ones (deleted_at) too, since their past charges still show. */
+  subscriptions: Subscription[]
+  /** Recorded charges by `${subscription id}:${charge date}`, deleted ones too: those count as dealt with. */
+  charges: Map<string, Transaction>
   paydays: BudgetPayday[]
   amounts: BudgetAmount[]
   inputs: Map<string, BudgetInput>
@@ -30,11 +34,11 @@ export type Ledger = {
 const all = <T,>(t: string) => db.table(t).toArray() as Promise<T[]>
 
 async function loadLedger(me: string | null): Promise<Ledger> {
-  const [members, budgets, profiles, categories, invites, notices, transactions, paydays, amounts, carries, incomes] = await Promise.all([
+  const [members, budgets, profiles, categories, invites, notices, transactions, paydays, amounts, carries, incomes, subscriptions] = await Promise.all([
     all<BudgetMember>('budget_members'), all<Budget>('budgets'), all<Profile>('profiles'), all<Category>('categories'),
     all<BudgetInvite>('budget_invites'), all<Notice>('notices'), all<Transaction>('transactions'),
     all<BudgetPayday>('budget_paydays'), all<BudgetAmount>('budget_amounts'), all<Carry>('carries'),
-    all<Income>('incomes'),
+    all<Income>('incomes'), all<Subscription>('subscriptions'),
   ])
   const myMembership = new Map(members.filter((m) => m.user_id === me && !m.removed_at).map((m) => [m.budget_id, m]))
   const mine = budgets.filter((b) => myMembership.has(b.id) && !b.deleted_at).sort((a, b) => a.name.localeCompare(b.name))
@@ -49,12 +53,15 @@ async function loadLedger(me: string | null): Promise<Ledger> {
       carries: carries.filter((c) => c.budget_id === b.id || c.to_budget_id === b.id),
     })
   }
+  const byId = new Map(mine.map((b) => [b.id, b]))
   return {
-    me, budgets: mine, byId: new Map(mine.map((b) => [b.id, b])), members, myMembership,
+    me, budgets: mine, byId, members, myMembership,
     profiles: new Map(profiles.map((p) => [p.user_id, p])),
     categories: categories.sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name)),
     invites, notices: notices.filter((n) => n.user_id === me),
     transactions: transactions.filter((t) => !t.deleted_at && myMembership.has(t.budget_id)),
+    subscriptions: subscriptions.filter((s) => byId.has(s.budget_id)),
+    charges: new Map(transactions.flatMap((t) => (t.subscription_id && byId.has(t.budget_id) ? [[`${t.subscription_id}:${t.charge_on}`, t] as const] : []))),
     paydays, amounts, inputs,
     incomes: incomes.filter((i) => i.user_id === me && !i.deleted_at),
     carries: carries.filter((c) => !c.deleted_at),

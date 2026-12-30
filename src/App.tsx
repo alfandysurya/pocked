@@ -15,11 +15,12 @@ const load = {
   budgetForm: () => import('./features/budgets/BudgetFormPage'),
   dashboard: () => import('./features/dashboard/DashboardPage'),
   plan: () => import('./features/plan/PlanPage'),
+  bills: () => import('./features/bills/BillsPage'),
 }
 function prefetchPages() {
   const idle = (cb: () => void) => ('requestIdleCallback' in window ? window.requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 1500))
   // One page per idle slot, the heavy dashboard last.
-  const queue = [load.txList, load.plan, load.settings, load.budgetForm, load.dashboard]
+  const queue = [load.txList, load.plan, load.bills, load.settings, load.budgetForm, load.dashboard]
   const next = () => { const f = queue.shift(); if (f) void f().catch(() => undefined).finally(() => idle(next)) }
   idle(next)
 }
@@ -36,6 +37,8 @@ const ArchiveBudgetPage = lazy(() => import('./features/budgets/ArchivePages').t
 const ConflictsPage = lazy(() => import('./features/sync/ConflictsPage'))
 const DashboardPage = lazy(load.dashboard)
 const PlanPage = lazy(load.plan)
+const BillsPage = lazy(load.bills)
+const SubscriptionPage = lazy(() => import('./features/bills/SubscriptionPage'))
 const ArchivedBudgetsPage = lazy(() => import('./features/budgets/ArchivePages').then((m) => ({ default: m.ArchivedBudgetsPage })))
 
 export function App() {
@@ -58,6 +61,8 @@ export function App() {
               <Route path="/budgets/:id/members" element={<MembersPage />} />
               <Route path="/budgets/:id/archive" element={<ArchiveBudgetPage />} />
               <Route path="/plan" element={<PlanPage />} />
+              <Route path="/bills" element={<BillsPage />} />
+              <Route path="/bills/:id" element={<SubscriptionPage />} />
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/conflicts" element={<ConflictsPage />} />
