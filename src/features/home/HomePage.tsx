@@ -24,6 +24,7 @@ import { AnimatedAmount } from '../../ui/AnimatedAmount'
 import { ConflictBanner, usePendingCount } from '../sync/SyncParts'
 import { OFFLINE_REASON, useOnline } from '../../ui/useOnline'
 import { InviteCards } from '../members/InviteCards'
+import { NextBill } from '../bills/NextBill'
 import { UnallocatedBanner } from '../plan/UnallocatedBanner'
 
 export default function HomePage() {
@@ -133,6 +134,8 @@ function Budgets({ l }: { l: Ledger }) {
           ]} /></div>
         )}
       </Card>
+
+      {offset === 0 && active.length ? <NextBill l={l} day={day} /> : null}
 
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">Budgets</h2>

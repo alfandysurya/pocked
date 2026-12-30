@@ -28,6 +28,7 @@ function describe(l: Ledger, c: Conflict): string {
   }
   if (c.table === 'transfer_pair' && c.rows?.[0]) return `Move of ${formatIdr(Number(c.rows[0].amount))}`
   if (c.table === 'budgets') return `Budget ${String(c.row.name ?? '')}`
+  if (c.table === 'subscriptions') return `Subscription ${String(c.row.name ?? '')}`
   return `A change to a ${TABLE_LABEL[c.table] ?? 'record'}`
 }
 

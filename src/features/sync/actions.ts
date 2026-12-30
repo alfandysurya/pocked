@@ -27,7 +27,7 @@ export async function discardConflict(c: Conflict): Promise<void> {
 /** Sends refused changes again (for example after archiving a budget to get under the cap). */
 export const retry = (cs: Conflict[]) => retryConflicts(cs)
 
-const BUDGET_TABLES = ['budget_paydays', 'budget_invites', 'budget_amounts', 'transactions', 'carries']
+const BUDGET_TABLES = ['budget_paydays', 'budget_invites', 'budget_amounts', 'subscriptions', 'transactions', 'carries']
 
 /** Drops a budget that never reached the server (at the cap) with everything recorded in it. */
 export async function discardHeldBudget(budgetId: string): Promise<void> {

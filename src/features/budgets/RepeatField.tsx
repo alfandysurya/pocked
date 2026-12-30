@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react'
 import { PillButton } from '../../ui/PillButton'
 import { Card } from '../../ui/Card'
-import { Field, Segmented, Select, TextInput } from '../../ui/forms'
+import { Field, Select } from '../../ui/forms'
+import { EndsFields, RepeatOptions, RepeatRow } from '../../ui/RepeatParts'
 import { Sheet } from '../../ui/Sheet'
 import { formatDate, formatRange } from '../../domain/dates'
 import type { Period, Ymd } from '../../domain/period'
@@ -29,11 +30,7 @@ export function RepeatField({ value, current, onChange }: { value: Repeat; curre
   const close = useCallback(() => setOpen(false), [])
   return (
     <>
-      <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}
-        className="flex min-h-12 items-center justify-between gap-3 rounded-input border border-border px-4 text-left">
-        <span className="text-sm font-medium">Repeat</span>
-        <span className="flex min-w-0 items-center gap-2 text-sm text-muted"><span className="truncate">{label(value)}</span><span aria-hidden>›</span></span>
-      </button>
+      <RepeatRow value={label(value)} onOpen={() => setOpen(true)} />
       {open ? <RepeatSheet value={value} current={current} onClose={close} onDone={(r) => { onChange(r); close() }} /> : null}
     </>
   )
@@ -50,17 +47,7 @@ function RepeatSheet({ value, current, onClose, onDone }: { value: Repeat; curre
   const missingDate = r.mode === 'custom' && ends && (!r.endsOn || r.endsOn < current.start)
   return (
     <Sheet title="Repeat" onClose={onClose}>
-      <Card className="py-1">
-        <div role="radiogroup" aria-label="Repeat" className="divide-y divide-border">
-          {options.map((o) => (
-            <button key={o.mode} type="button" role="radio" aria-checked={r.mode === o.mode} aria-label={o.title} onClick={() => setR({ ...r, mode: o.mode })}
-              className="flex w-full items-center justify-between gap-3 py-3 text-left">
-              <span><span className="block font-medium">{o.title}</span><span className="block text-xs text-muted">{o.hint}</span></span>
-              <span aria-hidden className={`h-6 w-6 shrink-0 rounded-full ${r.mode === o.mode ? 'border-[7px] border-lime' : 'border-2 border-border'}`} />
-            </button>
-          ))}
-        </div>
-      </Card>
+      <RepeatOptions value={r.mode} options={options} onChange={(mode) => setR({ ...r, mode })} />
       {r.mode === 'custom' ? (
         <Card className="flex flex-col gap-4">
           <Field label="Repeat every" hint={r.every > 1 ? 'Counted from this period. The periods in between get no new amount.' : undefined}>
@@ -70,16 +57,8 @@ function RepeatSheet({ value, current, onClose, onDone }: { value: Repeat; curre
               </Select>
             )}
           </Field>
-          <div className="flex flex-col gap-1.5">
-            <p className="text-sm font-medium">Ends</p>
-            <Segmented label="Ends" value={ends ? 'date' : 'never'} onChange={(v) => setEnds(v === 'date')}
-              options={[{ value: 'never', label: 'Never' }, { value: 'date', label: 'On a date' }]} />
-          </div>
-          {ends ? (
-            <Field label="End date" hint="The period with this date is the last one, then the budget is archived.">
-              {(id) => <TextInput id={id} type="date" value={r.endsOn ?? ''} min={current.start} max="2999-12-31" onChange={(e) => setR({ ...r, endsOn: e.target.value || null })} />}
-            </Field>
-          ) : null}
+          <EndsFields ends={ends} onEnds={setEnds} date={r.endsOn} onDate={(endsOn) => setR({ ...r, endsOn })} min={current.start}
+            hint="The period with this date is the last one, then the budget is archived." />
         </Card>
       ) : null}
       <PillButton type="button" block disabled={missingDate} onClick={() => onDone({ ...r, endsOn: r.mode === 'custom' && ends ? r.endsOn : null })}>Done</PillButton>

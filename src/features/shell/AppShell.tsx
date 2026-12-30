@@ -26,7 +26,7 @@ export const navModePref = localPref<'side' | 'top'>('pocked-nav', 'side', (r) =
 const vt = (name: string): CSSProperties => ({ viewTransitionName: `pk-${name}` } as CSSProperties)
 
 /** Add and edit screens of records and budgets. */
-const FORM_PATH = /^\/(tx\/[^/]+|budgets\/new|budgets\/[^/]+\/edit)$/
+const FORM_PATH = /^\/(tx\/[^/]+|budgets\/new|budgets\/[^/]+\/edit|bills\/[^/]+)$/
 
 /** Bottom tab bar under 1024 px; above it a side menu or a top bar; floating add button. */
 export function AppShell() {

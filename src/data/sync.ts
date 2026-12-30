@@ -8,12 +8,13 @@ import { friendlyError } from './errors'
 import { entryBudgetId, keyOf, moveToConflicts, onLocalWrite, putPulled, requeue, writeMany } from './outbox'
 import { toast } from '../ui/Toast'
 import { periodFor, prevPeriod, type PaydayRule } from '../domain/period'
-import type { Budget, BudgetMember, BudgetPayday, Carry } from './types'
+import { chargesBetween } from '../domain/schedule'
+import type { Budget, BudgetMember, BudgetPayday, Carry, Subscription, Transaction } from './types'
 
 export const SYNC_TABLES = ['budget_members', 'profiles', 'categories', 'budgets', 'budget_paydays',
-  'budget_invites', 'budget_amounts', 'transactions', 'carries', 'incomes', 'notices'] as const
+  'budget_invites', 'budget_amounts', 'subscriptions', 'transactions', 'carries', 'incomes', 'notices'] as const
 export type SyncTable = (typeof SYNC_TABLES)[number]
-const BUDGET_TABLES = ['budget_paydays', 'budget_invites', 'budget_amounts', 'transactions', 'carries'] as const
+const BUDGET_TABLES = ['budget_paydays', 'budget_invites', 'budget_amounts', 'subscriptions', 'transactions', 'carries'] as const
 const PAGE = 1000
 
 type PullResult = { rows: Record<string, unknown>[]; watermark: string }
@@ -89,6 +90,23 @@ async function closeEndedPeriods(me: string): Promise<boolean> {
     if (!error && Number(data) > 0) closed = true
   }
   return closed
+}
+
+/** Asks the server to record subscription charges that are due and not here yet. */
+async function recordCharges(): Promise<boolean> {
+  if (!supabase) return false
+  const day = today()
+  const budgets = new Map(((await db.budgets.toArray()) as unknown as Budget[]).map((b) => [b.id, b]))
+  const subs = ((await db.subscriptions.toArray()) as unknown as Subscription[]).filter((s) => !s.deleted_at && !s.varies && s.starts_on <= day)
+  if (!subs.length) return false
+  const recorded = new Set(((await db.transactions.toArray()) as unknown as Transaction[]).flatMap((t) => (t.subscription_id ? [`${t.subscription_id}:${t.charge_on}`] : [])))
+  const due = subs.some((s) => {
+    const b = budgets.get(s.budget_id)
+    return b && !b.archived_at && chargesBetween(s, b.first_period_start, day).some((d) => !recorded.has(`${s.id}:${d}`))
+  })
+  if (!due) return false
+  const { data, error } = await supabase.rpc('record_charges', { today: day })
+  return !error && Number(data) > 0
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -247,6 +265,7 @@ async function runSync() {
   if (joined) await db.meta.where('key').startsWith('since:').delete()
   await Promise.all(SYNC_TABLES.filter((t) => t !== 'budget_members').map(pullTable))
   if (joined) await pullTable('budget_members')
+  if (await recordCharges()) await pullTable('transactions')
   if (await closeEndedPeriods(me)) await pullTable('carries')
 }
 
@@ -303,7 +322,7 @@ onLocalWrite(() => requestSync(1000))
 
 /** Tables whose changes reach other devices through Realtime. Messages only trigger a pull. */
 const REALTIME_TABLES = ['transactions', 'budgets', 'budget_members', 'budget_amounts', 'carries', 'categories',
-  'budget_paydays', 'budget_invites', 'incomes', 'notices', 'profiles'] as const
+  'budget_paydays', 'budget_invites', 'incomes', 'notices', 'profiles', 'subscriptions'] as const
 
 /** Starts the sync loop for the signed-in user; returns a stop function (sign-out). */
 export function startSync(): () => void {
@@ -353,7 +372,8 @@ async function checkLocally(entries: PushEntry[]) {
     const budgetId = typeof e.row.budget_id === 'string' ? e.row.budget_id : null
     if (!budgetId) continue
     const b = (await db.budgets.get(budgetId)) as unknown as Budget | undefined
-    if (b?.archived_at) throw new Error(friendlyError('archived'))
+    // A subscription may still be ended after its budget was archived
+    if (b?.archived_at && !(e.table === 'subscriptions' && e.row.deleted_at)) throw new Error(friendlyError('archived'))
   }
 }
 
